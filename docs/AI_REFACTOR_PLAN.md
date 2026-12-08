@@ -147,6 +147,8 @@ return GuardedInterferenceScores(V, P)
 
 # 9. 现有代码核验清单
 
+2026-12-08 已完成 P0 仓库内审计。下列清单保留初始核验范围。各项的源码位置、运行证据、已复现缺陷与剩余验证见 [P0 审计记录](AI_P0_AUDIT.md)，固定局面见 [P0 基线脚本](../audit/p0-baseline.cjs)。当前进入 P1 设计确认准备，五级工程与模型质量验收仍待后续阶段执行。
+
 仓库参考：[Koan317/SplendorPokemon](https://github.com/Koan317/SplendorPokemon)。文档建立前的 main 基线为 `55b90f075276b17273f4fa7ab674d48330fd9f91`。已确认根目录存在 JavaScript 游戏模块（包括 `game.ai.js`、`game.rules.js`、`game.actions.js`、`game.state.js`、`game.endgame.js`）；仅确认文件存在，未验证其实现或行为。P0 需要重新记录实际审计时的提交哈希、技术栈、运行命令和可复现故障。逐项输出文件/符号、证据行、测试结果及处置建议。
 
 - [ ] 核验对局信息输入：字段、数据类型、维度、序列化、掩码、完整性、状态刷新及训练/运行一致性；用户自述已实现，不等于验证通过。
