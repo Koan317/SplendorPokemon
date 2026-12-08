@@ -1,4 +1,7 @@
 // ========== 14) 工具 ==========
+const wait = (ms = 0) => new Promise(resolve => setTimeout(resolve, ms));
+const ensurePromise = (value) => (value && typeof value.then === "function") ? value : Promise.resolve(value);
+
 function clearSelections(){
   ui.selectedTokenColors.clear();
   ui.selectedMarketCardId = null;

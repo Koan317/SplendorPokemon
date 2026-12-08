@@ -1,4 +1,5 @@
 // ========== 4) 卡牌数据：真实 cards ==========
+let cardLibraryData = null;
 let cardLibraryPromise = null;
 let lastLoadError = null;
 

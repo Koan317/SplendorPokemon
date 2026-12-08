@@ -51,30 +51,3 @@ function resolveVictory(){
   updateSessionTimerDisplay();
   showVictoryModal(winner);
 }
-
-function showVictoryModal(winner){
-  if (!winner){
-    toast("未找到胜利者", { type: "error" });
-    return;
-  }
-
-  if (el.victoryWinnerName){
-    el.victoryWinnerName.textContent = `${winner.player.name} 获胜！`;
-  }
-
-  if (el.victoryDetails){
-    const sessionDuration = formatSessionDuration(getSessionElapsedMs());
-    el.victoryDetails.innerHTML = `
-      <div>奖杯数：${winner.trophies}</div>
-      <div>倒扣手牌数：${winner.penalty}</div>
-      <div>正面朝上卡牌数：${winner.trophyCards}</div>
-      <div>对局时长：${sessionDuration}</div>
-    `;
-  }
-
-  if (el.victoryModal){
-    showModal(el.victoryModal);
-  }else{
-    toast(`终局结算：${winner.player.name} 获胜！（奖杯数：${winner.trophies}）`);
-  }
-}

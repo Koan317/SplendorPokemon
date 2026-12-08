@@ -279,6 +279,46 @@ function actionEvolve(){
   return ensurePromise(proceed());
 }
 
+function clampTokenLimit(p){
+  const required = totalTokensOfPlayer(p) - 10;
+  if (required <= 0) return false;
+
+  const playerIndex = state.players.indexOf(p);
+  if (playerIndex < 0) return false;
+
+  ui.tokenReturn = {
+    playerIndex,
+    required,
+    selected: [0,0,0,0,0,0],
+  };
+
+  renderTokenReturnModal();
+  showModal(el.tokenReturnModal);
+  return true;
+}
+
+function confirmTokenReturn(){
+  if (!ui.tokenReturn) return;
+  const ctx = ui.tokenReturn;
+  const player = state.players[ctx.playerIndex];
+  if (!player) return;
+
+  const selectedTotal = ctx.selected.reduce((a,b)=>a+b,0);
+  if (selectedTotal !== ctx.required) return;
+
+  ctx.selected.forEach((count, color) => {
+    if (count > 0){
+      player.tokens[color] -= count;
+      state.tokenPool[color] += count;
+    }
+  });
+
+  ui.tokenReturn = null;
+  closeModals({ force: true });
+  renderAll();
+  toast(`已归还 ${selectedTotal} 个精灵球标记`);
+}
+
 function endTurn(){
   ensurePerTurnDefaults();
   if (!state.victoryResolved && !state.perTurn.primaryAction){

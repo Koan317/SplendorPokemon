@@ -17,6 +17,10 @@ function rewardBonusesOfPlayer(p){
   return bonus;
 }
 
+function getStackedCards(card){
+  return card?.underCards || card?.stackedCards || card?.consumedCards || [];
+}
+
 function flattenHandCards(p, includeStacked = false){
   const collected = [];
   function collect(card){
@@ -44,110 +48,6 @@ function trophyCardCount(p){
 
 function canTakeTwoSame(color){
   return state.tokenPool[color] >= 4;
-}
-
-function clampTokenLimit(p){
-  const required = totalTokensOfPlayer(p) - 10;
-  if (required <= 0) return false;
-
-  const playerIndex = state.players.indexOf(p);
-  if (playerIndex < 0) return false;
-
-  ui.tokenReturn = {
-    playerIndex,
-    required,
-    selected: [0,0,0,0,0,0],
-  };
-
-  renderTokenReturnModal();
-  showModal(el.tokenReturnModal);
-  return true;
-}
-
-function handleTokenReturnSelection(btn){
-  if (!ui.tokenReturn) return;
-  const color = Number(btn.dataset.color);
-  if (!Number.isInteger(color)) return;
-
-  const selectedTotal = ui.tokenReturn.selected.reduce((a,b)=>a+b,0);
-  if (btn.classList.contains("selected")){
-    btn.classList.remove("selected");
-    ui.tokenReturn.selected[color] = Math.max(0, ui.tokenReturn.selected[color] - 1);
-  }else{
-    if (selectedTotal >= ui.tokenReturn.required) return;
-    btn.classList.add("selected");
-    ui.tokenReturn.selected[color] += 1;
-  }
-
-  updateTokenReturnInfo();
-}
-
-function updateTokenReturnInfo(){
-  if (!ui.tokenReturn) return;
-  const ctx = ui.tokenReturn;
-  const player = state.players[ctx.playerIndex];
-  if (!player) return;
-
-  const selectedTotal = ctx.selected.reduce((a,b)=>a+b,0);
-  if (el.tokenReturnInfo){
-    el.tokenReturnInfo.textContent = `你持有 ${totalTokensOfPlayer(player)} 个精灵球标记，需要归还 ${ctx.required} 个（已选择 ${selectedTotal}/${ctx.required}）`;
-  }
-  if (el.btnConfirmTokenReturn){
-    el.btnConfirmTokenReturn.disabled = selectedTotal !== ctx.required;
-  }
-}
-
-function renderTokenReturnModal(){
-  if (!ui.tokenReturn || !el.tokenReturnList) return;
-  const ctx = ui.tokenReturn;
-  const player = state.players[ctx.playerIndex];
-  if (!player){
-    ui.tokenReturn = null;
-    closeModals({ force: true });
-    return;
-  }
-
-  el.tokenReturnList.innerHTML = "";
-  player.tokens.forEach((count, color) => {
-    for (let i=0;i<count;i++){
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "token-mini token-return-chip";
-      btn.dataset.color = String(color);
-
-      const img = document.createElement("img");
-      img.src = BALL_IMAGES[color];
-      img.alt = BALL_NAMES[color];
-      btn.appendChild(img);
-
-      btn.addEventListener("click", () => handleTokenReturnSelection(btn));
-      el.tokenReturnList.appendChild(btn);
-    }
-  });
-
-  updateTokenReturnInfo();
-}
-
-function confirmTokenReturn(){
-  if (!ui.tokenReturn) return;
-  const ctx = ui.tokenReturn;
-  const player = state.players[ctx.playerIndex];
-  if (!player) return;
-
-  const selectedTotal = ctx.selected.reduce((a,b)=>a+b,0);
-  if (selectedTotal !== ctx.required) return;
-
-  ctx.selected.forEach((count, color) => {
-    if (count > 0){
-      player.tokens[color] -= count;
-      state.tokenPool[color] += count;
-    }
-  });
-
-  ui.tokenReturn = null;
-  closeModals({ force: true });
-  renderAll();
-  toast(`已归还 ${selectedTotal} 个精灵球标记`);
 }
 
 function canAfford(p, card){
@@ -397,27 +297,6 @@ function needsMasterAsWildcardForEvolution(p, card){
   return required > 0;
 }
 
-function requestMasterBallConfirmation(playerIndex, proceed){
-  if (!el.masterBallConfirmModal) return ensurePromise(proceed());
-  return new Promise(resolve => {
-    ui.pendingMasterBallConfirm = { proceed, resolve };
-    showModal(el.masterBallConfirmModal);
-  });
-}
-
-function resolveMasterBallConfirmation(confirmed){
-  if (!ui.pendingMasterBallConfirm) return;
-  const { proceed, resolve } = ui.pendingMasterBallConfirm;
-  ui.pendingMasterBallConfirm = null;
-  if (!confirmed){
-    closeModals();
-    resolve(false);
-    return;
-  }
-  closeModals();
-  ensurePromise(proceed()).then(resolve);
-}
-
 function cleanStackData(card){
   if (!card) return card;
   const clone = { ...card };
@@ -439,157 +318,79 @@ function replaceWithEvolution(player, baseCard, evolvedTemplate){
   return evolved;
 }
 
-function findPlayerZone(playerIndex, zoneSelector){
-  return document.querySelector(`.player[data-player-index="${playerIndex}"] ${zoneSelector}`);
+function canReserveAnyCard(p){
+  if (!p) return false;
+  if (p.reserved.length >= 3){
+    return state.tokenPool[Ball.master_ball] > 0;
+  }
+  return hasReservableMarketCard();
 }
 
-function findPlayerTokenSlot(playerIndex, color){
-  return document.querySelector(`.player[data-player-index="${playerIndex}"] .token-zone .token-mini[data-color="${color}"]`);
+function canBuyAnyCard(p){
+  if (!p) return false;
+  if (p.reserved.some(card => card && canAfford(p, card))) return true;
+  return marketCardsByLevels().some(({ card }) => card && canAfford(p, card));
 }
 
-function calculateReserveSlotOffset(targetEl, slotIndex){
-  if (!targetEl) return { offsetX: 0, offsetY: 0 };
-  if (slotIndex !== 0 && slotIndex !== 2) return { offsetX: 0, offsetY: 0 };
-
-  const targetRect = targetEl.getBoundingClientRect();
-  if (!targetRect.width) return { offsetX: 0, offsetY: 0 };
-
-  const rootStyles = getComputedStyle(document.documentElement);
-  const targetStyles = getComputedStyle(targetEl);
-  const miniWidth = parseFloat(rootStyles.getPropertyValue("--mini-card-w")) || targetRect.width / 3;
-  const gap = parseFloat(targetStyles.columnGap || targetStyles.gap || "0") || 0;
-
-  const contentWidth = miniWidth * 3 + gap * 2;
-  const leftPadding = Math.max(0, (targetRect.width - contentWidth) / 2);
-  const slotCenterX = targetRect.left + leftPadding + miniWidth * (slotIndex + 0.5) + gap * slotIndex;
-  const targetCenterX = targetRect.left + targetRect.width / 2;
-
-  return { offsetX: slotCenterX - targetCenterX, offsetY: 0 };
+function canEvolveAnyCard(p){
+  if (!p) return false;
+  const candidates = [
+    ...marketCardsByLevels().map(({ card }) => card),
+    ...p.reserved,
+  ];
+  for (const marketCard of candidates){
+    if (!marketCard) continue;
+    const bases = p.hand.filter(c => c?.evolution?.name === marketCard.name);
+    if (!bases.length) continue;
+    if (bases.some(c => canAffordEvolution(p, c))) return true;
+  }
+  return false;
 }
 
-function animateCardMove(startEl, targetEl, duration = 800, options = {}){
-  if (!startEl || !targetEl) return Promise.resolve();
-  const startRect = startEl.getBoundingClientRect();
-  const targetRect = targetEl.getBoundingClientRect();
-  if (!startRect.width || !targetRect.width) return Promise.resolve();
+function getActionAvailability(){
+  const player = currentPlayer();
+  const hasDifferent = BALL_KEYS.some((_, idx) => idx !== Ball.master_ball && state.tokenPool[idx] > 0);
+  const hasSame = BALL_KEYS.some((_, idx) => idx !== Ball.master_ball && canTakeTwoSame(idx));
+  const reserveAvailable = canReserveAnyCard(player);
+  const buyAvailable = canBuyAnyCard(player);
+  const evolveAvailable = !state.perTurn?.evolved && canEvolveAnyCard(player);
 
-  const startCenter = {
-    x: startRect.left + startRect.width / 2,
-    y: startRect.top + startRect.height / 2,
+  return {
+    take3: hasDifferent,
+    take2: hasSame,
+    reserve: reserveAvailable,
+    buy: buyAvailable,
+    evolve: evolveAvailable,
+    endTurn: !!state.perTurn.primaryAction || state.victoryResolved,
   };
-  const targetCenter = {
-    x: targetRect.left + targetRect.width / 2 + (options.offsetX || 0),
-    y: targetRect.top + targetRect.height / 2 + (options.offsetY || 0),
-  };
-
-  const rootStyles = getComputedStyle(document.documentElement);
-  const miniWidth = parseFloat(rootStyles.getPropertyValue("--mini-card-w"));
-  const miniHeight = parseFloat(rootStyles.getPropertyValue("--mini-card-h"));
-
-  const targetWidth = Number.isFinite(miniWidth) && miniWidth > 0 ? miniWidth : targetRect.width;
-  const targetHeight = Number.isFinite(miniHeight) && miniHeight > 0 ? miniHeight : targetRect.height;
-
-  const scaleX = targetWidth / startRect.width;
-  const scaleY = targetHeight / startRect.height;
-  const scale = Math.min(scaleX, scaleY);
-
-  const clone = startEl.cloneNode(true);
-  clone.classList.add("flying-card");
-  Object.assign(clone.style, {
-    position: "fixed",
-    left: `${startRect.left}px`,
-    top: `${startRect.top}px`,
-    width: `${startRect.width}px`,
-    height: `${startRect.height}px`,
-    transform: "translate(0,0) scale(1)",
-    transformOrigin: "center center",
-    transition: `transform ${Math.min(duration, 1000)}ms ease, opacity ${Math.min(duration, 1000)}ms ease`,
-    zIndex: 9999,
-    margin: "0",
-    opacity: "1",
-    visibility: "visible",
-  });
-
-  document.body.appendChild(clone);
-  startEl.style.visibility = "hidden";
-
-  const dx = targetCenter.x - startCenter.x;
-  const dy = targetCenter.y - startCenter.y;
-
-  // 强制一次回流，确保过渡生效
-  clone.getBoundingClientRect();
-
-  requestAnimationFrame(() => {
-    clone.style.transform = `translate(${dx}px, ${dy}px) scale(${scale})`;
-    clone.style.opacity = "0.92";
-  });
-
-  return new Promise(resolve => {
-    clone.addEventListener("transitionend", () => {
-      clone.remove();
-      resolve();
-    }, { once: true });
-  });
 }
 
-function animateTokenMove(startEl, targetEl, duration = 600){
-  if (!startEl || !targetEl) return Promise.resolve();
-  const startRect = startEl.getBoundingClientRect();
-  const targetRect = targetEl.getBoundingClientRect();
-  if (!startRect.width || !targetRect.width) return Promise.resolve();
-
-  const startCenter = {
-    x: startRect.left + startRect.width / 2,
-    y: startRect.top + startRect.height / 2,
-  };
-  const targetCenter = {
-    x: targetRect.left + targetRect.width / 2,
-    y: targetRect.top + targetRect.height / 2,
-  };
-
-  const scaleX = targetRect.width / startRect.width;
-  const scaleY = targetRect.height / startRect.height;
-  const scale = Math.min(scaleX, scaleY);
-
-  const clone = startEl.cloneNode(true);
-  clone.classList.add("flying-card");
-  Object.assign(clone.style, {
-    position: "fixed",
-    left: `${startRect.left}px`,
-    top: `${startRect.top}px`,
-    width: `${startRect.width}px`,
-    height: `${startRect.height}px`,
-    transform: "translate(0,0) scale(1)",
-    transformOrigin: "center center",
-    transition: `transform ${Math.min(duration, 1000)}ms ease, opacity ${Math.min(duration, 1000)}ms ease`,
-    zIndex: 9999,
-    margin: "0",
-    opacity: "1",
-    visibility: "visible",
-  });
-
-  document.body.appendChild(clone);
-
-  const dx = targetCenter.x - startCenter.x;
-  const dy = targetCenter.y - startCenter.y;
-
-  clone.getBoundingClientRect();
-
-  clone.style.transform = `translate(${dx}px, ${dy}px) scale(${scale})`;
-  clone.style.opacity = "0";
-
-  return new Promise((resolve) => {
-    const cleanup = () => {
-      clone.remove();
-      resolve();
-    };
-
-    clone.addEventListener("transitionend", cleanup, { once: true });
-    setTimeout(cleanup, duration + 50);
-  });
+function canCurrentPlayerBuyCardNow(card){
+  const player = currentPlayer();
+  if (!player || !card) return false;
+  if (state.victoryResolved) return false;
+  if (hasTakenPrimaryAction()) return false;
+  return canAfford(player, card);
 }
 
-function animateTokenBatch(movements, duration = 600){
-  if (!Array.isArray(movements) || movements.length === 0) return Promise.resolve();
-  return Promise.all(movements.map(({ start, target }) => animateTokenMove(start, target, duration)));
+function canCurrentPlayerBuyReservedCard(card, ownerIndex){
+  if (ownerIndex !== state.currentPlayerIndex) return false;
+  return canCurrentPlayerBuyCardNow(card);
+}
+
+function canCurrentPlayerEvolveCard(card){
+  const player = currentPlayer();
+  if (!player || !card?.evolution) return false;
+  if (state.victoryResolved || state.perTurn?.evolved) return false;
+  if (!canAffordEvolution(player, card)) return false;
+
+  const targetName = card.evolution.name;
+  if (!targetName) return false;
+
+  const candidates = [
+    ...marketCardsByLevels().map(({ card }) => card),
+    ...player.reserved,
+  ];
+
+  return candidates.some(c => c?.name === targetName);
 }

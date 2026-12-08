@@ -59,3 +59,11 @@ const el = {
   actEvolve: $("#actEvolve"),
   actEndTurn: $("#actEndTurn"),
 };
+
+function findPlayerZone(playerIndex, zoneSelector){
+  return document.querySelector(`.player[data-player-index="${playerIndex}"] ${zoneSelector}`);
+}
+
+function findPlayerTokenSlot(playerIndex, color){
+  return document.querySelector(`.player[data-player-index="${playerIndex}"] .token-zone .token-mini[data-color="${color}"]`);
+}
