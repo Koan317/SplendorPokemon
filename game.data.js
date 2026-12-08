@@ -63,20 +63,20 @@ function loadTrainers(){
   return trainersPromise;
 }
 
-function normalizeCard(raw, level){
+function normalizeCard(raw, level, random = Math.random){
   return {
-    ...raw,
-    id: raw.md5 || raw.id || `${level}-${Math.random().toString(16).slice(2)}`,
+    ...JSON.parse(JSON.stringify(raw)),
+    id: raw.md5 || raw.id || `${level}-${random().toString(16).slice(2)}`,
     level: raw.level ?? level,
   };
 }
 
-function buildDecksFromLibrary(lib){
+function buildDecksFromLibrary(lib, random = Math.random){
   return {
-    lv1: shuffle((lib.level_1 || []).map(c => normalizeCard(c, 1))),
-    lv2: shuffle((lib.level_2 || []).map(c => normalizeCard(c, 2))),
-    lv3: shuffle((lib.level_3 || []).map(c => normalizeCard(c, 3))),
-    rare: shuffle((lib.rare || []).map(c => normalizeCard(c, 4))),
-    legend: shuffle((lib.legend || []).map(c => normalizeCard(c, 5))),
+    lv1: shuffle((lib.level_1 || []).map(c => normalizeCard(c, 1, random)), random),
+    lv2: shuffle((lib.level_2 || []).map(c => normalizeCard(c, 2, random)), random),
+    lv3: shuffle((lib.level_3 || []).map(c => normalizeCard(c, 3, random)), random),
+    rare: shuffle((lib.rare || []).map(c => normalizeCard(c, 4, random)), random),
+    legend: shuffle((lib.legend || []).map(c => normalizeCard(c, 5, random)), random),
   };
 }

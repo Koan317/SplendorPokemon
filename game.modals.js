@@ -21,6 +21,10 @@ function showModal(modal){
 
 function closeModals({ force = false } = {}){
   if (ui.tokenReturn && !force) return;
+  if (ui.pendingMasterBallConfirm) {
+    ui.pendingMasterBallConfirm.resolve(false);
+    ui.pendingMasterBallConfirm = null;
+  }
   if (force) ui.tokenReturn = null;
   document.querySelectorAll(".modal").forEach(m => m.classList.add("hidden"));
   el.modalOverlay.classList.add("hidden");
@@ -290,6 +294,7 @@ function cheatAdjustToken(playerIndex, color, delta){
     player.tokens[color] -= 1;
   }
 
+  state.revision++;
   renderAll();
 }
 

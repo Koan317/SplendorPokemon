@@ -17,23 +17,25 @@ function loadFromLocal(){
   }
 }
 
-function makeSavePayload(){
-  return {
-    version: state.version,
-    createdAt: state.createdAt,
-    sessionEndedAt: state.sessionEndedAt,
-    turn: state.turn,
-    currentPlayerIndex: state.currentPlayerIndex,
-    endTriggered: state.endTriggered,
-    endTriggerTurn: state.endTriggerTurn,
-    victoryResolved: state.victoryResolved,
-    perTurn: state.perTurn,
+function makeSavePayload(game = state){
+  const payload = {
+    version: game.version,
+    history: game.history,
+    historyComplete: game.historyComplete,
+    createdAt: game.createdAt,
+    sessionEndedAt: game.sessionEndedAt,
+    turn: game.turn,
+    currentPlayerIndex: game.currentPlayerIndex,
+    endTriggered: game.endTriggered,
+    endTriggerTurn: game.endTriggerTurn,
+    victoryResolved: game.victoryResolved,
+    perTurn: game.perTurn,
 
-    tokenPool: state.tokenPool,
-    market: state.market,
-    decks: state.decks,
+    tokenPool: game.tokenPool,
+    market: game.market,
+    decks: game.decks,
 
-    players: state.players.map(p => ({
+    players: game.players.map(p => ({
       name: p.name,
       isStarter: p.isStarter,
       aiLevel: p.aiLevel,
@@ -42,36 +44,38 @@ function makeSavePayload(){
       tokens: p.tokens
     }))
   };
+  return JSON.parse(JSON.stringify(payload));
 }
 
-function applySavePayload(payload){
+function restoreGameState(payload){
   // 最小校验
   if (!payload || !Array.isArray(payload.players)) throw new Error("bad payload");
+  payload = JSON.parse(JSON.stringify(payload));
 
-  // 重新构建 state，避免残留
-  state = makeEmptyState();
+  const restored = makeEmptyState();
+  restored.history = Array.isArray(payload.history) ? payload.history : [];
+  restored.historyComplete = payload.historyComplete === true;
 
-  state.turn = payload.turn ?? 1;
-  state.currentPlayerIndex = payload.currentPlayerIndex ?? 0;
-  state.endTriggered = !!payload.endTriggered;
-  state.endTriggerTurn = payload.endTriggerTurn ?? null;
-  state.victoryResolved = !!payload.victoryResolved;
-  state.createdAt = payload.createdAt || state.createdAt;
-  state.sessionEndedAt = payload.sessionEndedAt || null;
-  state.perTurn = payload.perTurn ?? { evolved:false, primaryAction: null };
-  ensurePerTurnDefaults();
+  restored.turn = payload.turn ?? 1;
+  restored.currentPlayerIndex = payload.currentPlayerIndex ?? 0;
+  restored.endTriggered = !!payload.endTriggered;
+  restored.endTriggerTurn = payload.endTriggerTurn ?? null;
+  restored.victoryResolved = !!payload.victoryResolved;
+  restored.createdAt = payload.createdAt || restored.createdAt;
+  restored.sessionEndedAt = payload.sessionEndedAt || null;
+  restored.perTurn = { evolved: false, primaryAction: null, ...payload.perTurn };
 
-  state.tokenPool = payload.tokenPool ?? [7,7,7,7,7,5];
+  restored.tokenPool = payload.tokenPool ?? [7,7,7,7,7,5];
 
-  state.market = { slotsByLevel: { 1: [], 2: [], 3: [], 4: [], 5: [] } };
+  restored.market = { slotsByLevel: { 1: [], 2: [], 3: [], 4: [], 5: [] } };
   const savedMarket = payload.market && payload.market.slotsByLevel;
   if (savedMarket){
     for (const level of [1,2,3,4,5]){
-      state.market.slotsByLevel[level] = Array.isArray(savedMarket[level]) ? savedMarket[level] : [];
+      restored.market.slotsByLevel[level] = Array.isArray(savedMarket[level]) ? savedMarket[level] : [];
     }
   }
 
-  state.decks = {
+  restored.decks = {
     lv1: payload.decks?.lv1 || [],
     lv2: payload.decks?.lv2 || [],
     lv3: payload.decks?.lv3 || [],
@@ -79,13 +83,10 @@ function applySavePayload(payload){
     legend: payload.decks?.legend || [],
   };
 
-  for (const level of [1,2,3,4,5]){
-    ensureMarketSlotsByLevel(level);
-  }
-  refillMarketFromDecks();
+  refillMarketFromDecks(restored);
 
   // 玩家（必须包含你要的字段）
-  state.players = payload.players.map((p, i) => ({
+  restored.players = payload.players.map((p, i) => ({
     id: `P${i}`,
     name: typeof p.name === "string" ? p.name : (i===0 ? "玩家" : `机器人${i}`),
     aiLevel: typeof p.aiLevel === "number" ? p.aiLevel : (i===0 ? DISABLED_AI_LEVEL : DEFAULT_AI_LEVEL),
@@ -96,11 +97,18 @@ function applySavePayload(payload){
   }));
 
   // 兜底：至少一个起始玩家
-  if (!state.players.some(p => p.isStarter) && state.players[0]){
-    state.players[0].isStarter = true;
+  if (!restored.players.some(p => p.isStarter) && restored.players[0]){
+    restored.players[0].isStarter = true;
   }
 
-  clearSelections();
+  return restored;
+}
+
+function applySavePayload(payload){
+  const restored = restoreGameState(payload);
+  resetBoardInteraction();
+  state = restored;
+  ui.errorMessage = "";
   resetSessionTimer();
   renderAll();
 }

@@ -1,0 +1,58 @@
+// Node entry point for replay and training. Load the same classic scripts as the browser.
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const context = vm.createContext({ setTimeout, clearTimeout });
+const modules = ["constants", "state", "utils", "data", "market", "init", "rules", "endgame", "engine", "storage", "features", "decision", "ai"];
+for (const name of modules) {
+  const file = path.join(__dirname, "game." + name + ".js");
+  vm.runInContext(fs.readFileSync(file, "utf8"), context, { filename: file });
+}
+
+function createSimulation(playerCount, seed) {
+  if (![2,3,4].includes(playerCount) || !Number.isInteger(seed)) throw new RangeError("Expected 2–4 players and an integer seed");
+  let value = seed >>> 0;
+  function random() {
+    value = (Math.imul(value, 1664525) + 1013904223) >>> 0;
+    return value / 4294967296;
+  }
+  const game = context.createGameState(playerCount, require("./cards.json"), require("./trainers.json"), random);
+  game.createdAt = new Date(0).toISOString();
+  return game;
+}
+
+// Caller supplies the budget and may save each observation/decision as a training sample.
+async function runSimulation(game, { levels, scorer = context.scoreLegacyActions, maxActions, signal, onDecision }) {
+  if (levels?.length !== game.players.length || !Number.isInteger(maxActions) || maxActions < 1) {
+    throw new RangeError("Expected one difficulty per player and a positive action budget");
+  }
+  for (let step = 0; step < maxActions && !game.victoryResolved; step++) {
+    if (signal?.aborted) return { reason: "cancelled" };
+    const level = levels[game.currentPlayerIndex];
+    const ticket = context.prepareDecision(game, level);
+    const result = await context.decideGameAction(ticket.input, scorer, signal);
+    if (!result.action) return { reason: result.reason };
+    if (!context.decisionIsCurrent(game, ticket)) continue;
+    context.applyGameAction(game, result.action.id);
+    onDecision?.(ticket.input, result);
+  }
+  if (!game.victoryResolved) return { reason: "budget" };
+  return { reason: "terminal", winner: context.rankPlayers(game)[0].index };
+}
+
+module.exports = {
+  createSimulation,
+  runSimulation,
+  makeSavePayload: context.makeSavePayload,
+  restoreGameState: context.restoreGameState,
+  encodeDecisionInput: context.encodeDecisionInput,
+  enumerateActions: context.enumerateActions,
+  applyGameAction: context.applyGameAction,
+  simulateGameAction: context.simulateGameAction,
+  prepareDecision: context.prepareDecision,
+  scoreDecision: context.scoreDecision,
+  decideGameAction: context.decideGameAction,
+  decisionIsCurrent: context.decisionIsCurrent,
+  scoreLegacyActions: context.scoreLegacyActions,
+  rankPlayers: context.rankPlayers,
+};

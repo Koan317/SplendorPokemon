@@ -1,0 +1,157 @@
+// Run from the repository with node audit/p2-browser.cjs; CHROME_PATH can select Chromium.
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const http = require("node:http");
+const os = require("node:os");
+const path = require("node:path");
+const { execFile } = require("node:child_process");
+const { promisify } = require("node:util");
+const sim = require("../game.simulation.cjs");
+const root = path.resolve(__dirname, "..");
+
+function snapshot(g) {
+  return JSON.stringify([g.turn, g.currentPlayerIndex, g.perTurn, g.endTriggered, g.endTriggerTurn,
+    g.victoryResolved, g.tokenPool, g.market, g.decks, g.history, g.historyComplete,
+    g.players.map(p => [p.hand,p.reserved,p.tokens,p.aiLevel])]);
+}
+
+async function browserScenario(fixture, expected) {
+  const waitFor = async (check, label) => {
+    for (let i=0; i<300; i++) {
+      if (check()) return;
+      await new Promise(resolve => setTimeout(resolve, 20));
+    }
+    throw Error(label + " seat=" + state.currentPlayerIndex + " round=" + state.turn + " terminal=" + state.victoryResolved + " actions=" + state.history.map(e => e.id));
+  };
+  const verify = (condition, label) => { if (!condition) throw Error(label); };
+  const click = selector => {
+    const element = document.querySelector(selector);
+    verify(element && !element.disabled, selector);
+    element.click();
+  };
+  const checkStep = async i => {
+    await waitFor(() => !pendingAnimation && state.history.length === i+1, "step " + i);
+    verify(snapshot(state) === expected[i], "engine parity step " + i);
+  };
+  try {
+    await waitFor(() => !el.playerCountModal.classList.contains("hidden"), "boot");
+    el.playerCount.value = "2";
+    click("#btnConfirmPlayerCount");
+    await waitFor(() => document.querySelectorAll(".player").length === 2, "new game");
+    applySavePayload(fixture);
+    click('.reserve-zone [data-card-id="base"]');
+    click("#actBuy");
+    click("#btnConfirmMasterBallNo");
+    verify(state.history.length === 0, "cancel payment");
+    click("#actBuy");
+    click("#btnConfirmMasterBallYes");
+    await checkStep(0);
+    click('.market-card[data-card-id="next"]');
+    click("#actEvolve");
+    await checkStep(1);
+    click("#actEndTurn");
+    await checkStep(2);
+    click('.token-chip[data-color="0"]');
+    click("#actTake2");
+    await checkStep(3);
+    click("#actEndTurn");
+    await checkStep(4);
+    click("#btnSave");
+    click("#btnLoad");
+    verify(ui.tokenReturn?.required === 1, "restore pending return");
+    click('.token-return-chip[data-color="0"]');
+    click("#btnConfirmTokenReturn");
+    await checkStep(5);
+    click("#actEndTurn");
+    await checkStep(6);
+    verify(!el.victoryModal.classList.contains("hidden"), "victory dialog");
+
+    // Legacy save has no history or revision. A stale scheduled AI must not touch the loaded human board.
+    const old = JSON.parse(JSON.stringify(fixture));
+    delete old.history;
+    delete old.historyComplete;
+    old.currentPlayerIndex = 1;
+    old.players[1].aiLevel = 4;
+    old.market.slotsByLevel[1][0].point = 0;
+    applySavePayload(old);
+    applySavePayload(fixture);
+    await new Promise(resolve => setTimeout(resolve, 700));
+    verify(state.revision === 0 && state.currentPlayerIndex === 0, "old scheduled action");
+    applySavePayload(old);
+    verify(state.historyComplete === false, "legacy history mask");
+    await waitFor(() => state.turn === 2 && state.currentPlayerIndex === 0, "AI handoff");
+    verify(lastAiDecision.reason === "scored", "heuristic adapter");
+
+    // Recreate P0-04 with normal market sizes, a full reserve and real cards.
+    await newGame(2);
+    const stuck = makeSavePayload();
+    const actor = stuck.players[1];
+    stuck.currentPlayerIndex = 1;
+    stuck.tokenPool = [0,0,0,0,0,5];
+    actor.tokens = [4,4,2,0,0,0];
+    stuck.players[0].tokens = [0,0,2,4,4,0];
+    for (const level of [1,2,3,4,5]) {
+      const key = levelKey(level);
+      const cards = [...stuck.market.slotsByLevel[level], ...stuck.decks[key]];
+      const costly = cards.filter(c => !canAfford(actor,c));
+      const slots = costly.splice(0,level < 4 ? 4 : 1);
+      verify(slots.length === (level < 4 ? 4 : 1), "market size");
+      if (level === 3) actor.reserved = costly.slice(0,3);
+      stuck.market.slotsByLevel[level] = slots;
+      stuck.decks[key] = cards.filter(c => !slots.includes(c) && !actor.reserved.includes(c));
+    }
+    applySavePayload(stuck);
+    await waitFor(() => state.turn === 2 && state.currentPlayerIndex === 0, "P0-04 released");
+    verify(state.history.map(e => e.type).join(",") === "reserveMaster,end,return,end", "P0-04 actions");
+    document.body.dataset.p2 = "PASS";
+  } catch (error) {
+    document.body.dataset.p2 = "FAIL " + error.message;
+  }
+}
+
+async function main() {
+  const g = sim.createSimulation(2,317);
+  g.players[1].aiLevel = -1;
+  g.players[0].tokens = [1,0,0,0,0,1];
+  g.players[1].tokens = [0,3,3,3,0,0];
+  g.players[0].reserved = [{ id:"base", name:"base", point:18, cost:[{ball_color:0, number:2}],
+    reward:{ball_color:1,number:1}, evolution:{name:"next",cost:{ball_color:1,number:1}} }];
+  g.market.slotsByLevel[1][0] = {id:"next", name:"next", level:1, point:18, cost:[]};
+  const fixture = JSON.stringify(g);
+  const expected = [];
+  for (const id of ["buy:reserved:0:0:base","evolve:market:1:0:next","end","take2:0","end","return:1,0,0,0,0,0","end"]) {
+    sim.applyGameAction(g,id);
+    expected.push(snapshot(g));
+  }
+  const html = fs.readFileSync(path.join(root,"index.html"),"utf8");
+  const script = snapshot.toString() + "\n(" + browserScenario.toString() + ")(" + fixture + "," + JSON.stringify(expected) + ");";
+  const page = html.replace("</body>", '<script src="/probe.js"></script></body>');
+  const assets = new Set([...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]));
+  for (const file of ["cards.json","trainers.json","styles.css"]) assets.add(file);
+  const server = http.createServer((req,res) => {
+    const file = decodeURIComponent(new URL(req.url,"http://localhost").pathname.slice(1));
+    if (file === "index.html") { res.setHeader("Content-Type","text/html; charset=utf-8"); res.end(page); }
+    else if (file === "probe.js") { res.setHeader("Content-Type","text/javascript"); res.end(script); }
+    else if (assets.has(file)) {
+      res.setHeader("Content-Type", file.endsWith(".js") ? "text/javascript" : file.endsWith(".css") ? "text/css" : "application/json");
+      res.end(fs.readFileSync(path.join(root,file)));
+    } else { res.writeHead(404); res.end(); }
+  });
+  const temp = path.resolve(os.tmpdir());
+  const profile = fs.mkdtempSync(path.join(temp, "splendor-p2-"));
+  try {
+    await new Promise(resolve => server.listen(0,"127.0.0.1",resolve));
+    const chrome = process.env.CHROME_PATH || "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
+    const { stdout } = await promisify(execFile)(chrome, ["--headless","--disable-gpu","--disable-extensions",
+      "--disable-background-networking","--no-first-run","--user-data-dir="+profile,"--virtual-time-budget=30000",
+      "--dump-dom","http://127.0.0.1:"+server.address().port+"/index.html"], { timeout:60000, maxBuffer:4e6 });
+    assert.equal(stdout.match(/<body[^>]*data-p2="([^"]*)"/)?.[1], "PASS");
+    console.log("PASS | Chrome: seven UI transitions match independent simulation; save/restore, stale AI, L5 handoff and original P0-04 full-reserve stall.");
+  } finally {
+    server.close();
+    if (path.dirname(profile) === temp && path.basename(profile).startsWith("splendor-p2-")) {
+      fs.rmSync(profile,{recursive:true,force:true,maxRetries:3});
+    }
+  }
+}
+main().catch(error => { console.error(error); process.exitCode = 1; });

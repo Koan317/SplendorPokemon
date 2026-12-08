@@ -46,10 +46,6 @@ function trophyCardCount(p){
   return flattenHandCards(p, false).length;
 }
 
-function canTakeTwoSame(color){
-  return state.tokenPool[color] >= 4;
-}
-
 function canAfford(p, card){
   // 紫色大师球可当万能：支付时先用对应色，不够再用紫；奖励视为永久折扣
   const need = [0,0,0,0,0,0];
@@ -84,14 +80,14 @@ function canAfford(p, card){
   return purplePool >= 0;
 }
 
-function payCost(p, card){
+function payCost(p, card, game = state){
   // 按 canAfford 假设可支付
   const { spentTokens } = calculateCardPayment(p, card);
   if (!spentTokens) return;
   spentTokens.forEach((count, color) => {
     if (count > 0){
       p.tokens[color] -= count;
-      state.tokenPool[color] += count;
+      game.tokenPool[color] += count;
     }
   });
 }
@@ -181,13 +177,13 @@ function canAffordEvolution(p, card){
   return purplePool >= remaining;
 }
 
-function payEvolutionCost(p, card){
+function payEvolutionCost(p, card, game = state){
   const { spentTokens } = calculateEvolutionPayment(p, card);
   if (!spentTokens) return;
   spentTokens.forEach((count, color) => {
     if (count > 0){
       p.tokens[color] -= count;
-      state.tokenPool[color] += count;
+      game.tokenPool[color] += count;
     }
   });
 }
@@ -316,81 +312,4 @@ function replaceWithEvolution(player, baseCard, evolvedTemplate){
 
   player.hand.splice(idx, 1, evolved);
   return evolved;
-}
-
-function canReserveAnyCard(p){
-  if (!p) return false;
-  if (p.reserved.length >= 3){
-    return state.tokenPool[Ball.master_ball] > 0;
-  }
-  return hasReservableMarketCard();
-}
-
-function canBuyAnyCard(p){
-  if (!p) return false;
-  if (p.reserved.some(card => card && canAfford(p, card))) return true;
-  return marketCardsByLevels().some(({ card }) => card && canAfford(p, card));
-}
-
-function canEvolveAnyCard(p){
-  if (!p) return false;
-  const candidates = [
-    ...marketCardsByLevels().map(({ card }) => card),
-    ...p.reserved,
-  ];
-  for (const marketCard of candidates){
-    if (!marketCard) continue;
-    const bases = p.hand.filter(c => c?.evolution?.name === marketCard.name);
-    if (!bases.length) continue;
-    if (bases.some(c => canAffordEvolution(p, c))) return true;
-  }
-  return false;
-}
-
-function getActionAvailability(){
-  const player = currentPlayer();
-  const hasDifferent = BALL_KEYS.some((_, idx) => idx !== Ball.master_ball && state.tokenPool[idx] > 0);
-  const hasSame = BALL_KEYS.some((_, idx) => idx !== Ball.master_ball && canTakeTwoSame(idx));
-  const reserveAvailable = canReserveAnyCard(player);
-  const buyAvailable = canBuyAnyCard(player);
-  const evolveAvailable = !state.perTurn?.evolved && canEvolveAnyCard(player);
-
-  return {
-    take3: hasDifferent,
-    take2: hasSame,
-    reserve: reserveAvailable,
-    buy: buyAvailable,
-    evolve: evolveAvailable,
-    endTurn: !!state.perTurn.primaryAction || state.victoryResolved,
-  };
-}
-
-function canCurrentPlayerBuyCardNow(card){
-  const player = currentPlayer();
-  if (!player || !card) return false;
-  if (state.victoryResolved) return false;
-  if (hasTakenPrimaryAction()) return false;
-  return canAfford(player, card);
-}
-
-function canCurrentPlayerBuyReservedCard(card, ownerIndex){
-  if (ownerIndex !== state.currentPlayerIndex) return false;
-  return canCurrentPlayerBuyCardNow(card);
-}
-
-function canCurrentPlayerEvolveCard(card){
-  const player = currentPlayer();
-  if (!player || !card?.evolution) return false;
-  if (state.victoryResolved || state.perTurn?.evolved) return false;
-  if (!canAffordEvolution(player, card)) return false;
-
-  const targetName = card.evolution.name;
-  if (!targetName) return false;
-
-  const candidates = [
-    ...marketCardsByLevels().map(({ card }) => card),
-    ...player.reserved,
-  ];
-
-  return candidates.some(c => c?.name === targetName);
 }

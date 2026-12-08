@@ -45,7 +45,7 @@ if (el.btnVictoryConfirm) el.btnVictoryConfirm.addEventListener("click", () => {
 
 if (el.btnConfirmPlayerCount) el.btnConfirmPlayerCount.addEventListener("click", async () => {
   const n = Number(el.playerCount.value);
-  await newGame(Number.isFinite(n) ? n : 4);
+  if (!await newGame(Number.isFinite(n) ? n : 4)) return;
   toast("已开始新游戏");
   closeModals();
 });

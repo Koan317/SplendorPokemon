@@ -20,6 +20,9 @@ let ui = {
 function makeEmptyState(){
   return {
     version: 1,
+    revision: 0,
+    history: [],
+    historyComplete: true,
     createdAt: new Date().toISOString(),
     sessionEndedAt: null,
     // 公共区（不要求存档也可以存，建议存：方便完全复现）
@@ -65,24 +68,4 @@ function getPlayerAiLevel(player, index){
 function ensurePlayerHasAiLevel(player, index){
   if (!player) return;
   player.aiLevel = getPlayerAiLevel(player, index);
-}
-
-function getPrimaryActionLabel(key){
-  return PRIMARY_ACTION_LABELS[key] || "主要行动";
-}
-
-function hasTakenPrimaryAction(){
-  ensurePerTurnDefaults();
-  return !!state.perTurn.primaryAction;
-}
-
-function blockIfPrimaryActionLocked(){
-  if (!hasTakenPrimaryAction()) return false;
-  toast(`本回合已执行【${getPrimaryActionLabel(state.perTurn.primaryAction)}】，请结束回合后再进行其他主要行动`, { type: "error" });
-  return true;
-}
-
-function markPrimaryAction(actionKey){
-  ensurePerTurnDefaults();
-  state.perTurn.primaryAction = actionKey;
 }

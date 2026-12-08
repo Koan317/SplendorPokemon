@@ -27,14 +27,6 @@ const BALL_IMAGES = [
 ];
 const STORAGE_KEY = "pokemon_splendor_save_v1";
 
-const PRIMARY_ACTION_LABELS = {
-  take3: "拿取异色标记",
-  take2: "拿取同色标记",
-  reserve: "保留卡牌",
-  buy: "捕捉",
-  skip: "跳过行动",
-};
-
 const DISABLED_AI_LEVEL = -1;
 const DEFAULT_AI_LEVEL = 0;
 const AI_LEVEL_OPTIONS = [

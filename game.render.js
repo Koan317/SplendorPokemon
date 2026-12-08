@@ -13,6 +13,7 @@ function renderAll(){
   if (el.cheatModal && !el.cheatModal.classList.contains("hidden")){
     renderCheatModal();
   }
+  syncReturnDialog();
   maybeAutoPlay();
 }
 
@@ -33,8 +34,6 @@ function renderActionButtons(){
   if (!el.actTake3) return;
   const availability = getActionAvailability();
   const taken = state.perTurn.primaryAction;
-  const hasLockedPrimary = hasTakenPrimaryAction();
-  const primarySet = new Set(["take3", "take2", "reserve", "buy"]);
 
   const mapping = [
     { key: "take3", el: el.actTake3 },
@@ -47,9 +46,7 @@ function renderActionButtons(){
 
   mapping.forEach(({ key, el }) => {
     if (!el) return;
-    const lockedByPrimary = hasLockedPrimary && primarySet.has(key) && taken !== key;
-    const disabled = !availability[key] || lockedByPrimary;
-    el.disabled = disabled;
+    el.disabled = !availability[key];
     el.classList.toggle("completed", taken === key);
   });
 }
@@ -273,6 +270,8 @@ function renderPlayers(){
       });
       select.value = String(getPlayerAiLevel(p, idx));
       select.addEventListener("change", () => {
+        cancelAiDecision();
+        state.revision++;
         p.aiLevel = Number(select.value);
         renderPlayers();
         maybeAutoPlay();
@@ -419,4 +418,37 @@ function renderCardStack(card, { highlightClass = "" } = {}){
   });
 
   return stack;
+}
+
+// Rendering a board queries the same candidates for buttons, market cards and hand highlights.
+let displayedGame, displayedRevision, displayedActions;
+function boardLegalActions() {
+  if (state !== displayedGame || state.revision !== displayedRevision) {
+    displayedActions = enumerateActions(state);
+    displayedGame = state;
+    displayedRevision = state.revision;
+  }
+  return displayedActions;
+}
+
+function getActionAvailability(){
+  const available = { take3: false, take2: false, reserve: false, buy: false, evolve: false, endTurn: false };
+  for (const action of boardLegalActions()) {
+    if (action.type === "reserveMaster") available.reserve = true;
+    else if (action.type === "end" || action.type === "skip") available.endTurn = true;
+    else if (action.type in available) available[action.type] = true;
+  }
+  return available;
+}
+
+function canCurrentPlayerBuyCardNow(card){
+  return boardLegalActions().some(a => a.type === "buy" && a.cardId === card?.id);
+}
+
+function canCurrentPlayerBuyReservedCard(card, ownerIndex){
+  return ownerIndex === state.currentPlayerIndex && canCurrentPlayerBuyCardNow(card);
+}
+
+function canCurrentPlayerEvolveCard(card){
+  return boardLegalActions().some(a => a.type === "evolve" && a.baseId === card?.id);
 }

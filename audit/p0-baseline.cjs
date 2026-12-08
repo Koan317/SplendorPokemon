@@ -1,12 +1,20 @@
 // Characterization of e524976. Passing a reproduction means the legacy defect was observed.
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
+const { execFileSync } = require("node:child_process");
 const path = require("node:path");
 const vm = require("node:vm");
 const test = require("node:test");
 
 const root = path.resolve(__dirname, "..");
-const read = file => fs.readFileSync(path.join(root, file), "utf8");
+// These probes intentionally reproduce defects in the audited revision.
+const files = new Map();
+function read(file) {
+  if (!files.has(file)) {
+    files.set(file, execFileSync("git", ["show", "e5249766535e73996aaee59ec01e7d8063be004b:" + file],
+      { cwd: root, encoding: "utf8" }));
+  }
+  return files.get(file);
+}
 const scripts = [...read("index.html").matchAll(/<script src="([^"]+)"/g)].map(match => match[1]);
 
 function probe(name, scenario) {

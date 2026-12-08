@@ -34,7 +34,9 @@ function cloneCardListForExport(list){
 }
 
 /**
- * 构建给外部 AI 模型使用的完整状态 JSON。
+ * 兼容旧调用方的完整状态 JSON，含隐藏牌序。
+ * 新策略和训练入口统一使用 prepareDecision(game, difficulty).input；
+ * 数值及类别特征通过 encodeDecisionInput(input) 获得。
  * 说明：
  * - 不依赖 game.ai.js，可在任意调用点直接使用
  * - 默认导出当前轮到的玩家作为调用方，可传入 aiPlayerIndex 覆盖

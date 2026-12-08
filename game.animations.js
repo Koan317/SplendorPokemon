@@ -78,10 +78,9 @@ function animateCardMove(startEl, targetEl, duration = 800, options = {}){
   });
 
   return new Promise(resolve => {
-    clone.addEventListener("transitionend", () => {
-      clone.remove();
-      resolve();
-    }, { once: true });
+    const cleanup = () => { clone.remove(); resolve(); };
+    clone.addEventListener("transitionend", cleanup, { once: true });
+    setTimeout(cleanup, duration + 50);
   });
 }
 

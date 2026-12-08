@@ -1,18 +1,26 @@
 // ========== 5) 新游戏初始化 ==========
+let boardRequest = 0;
 async function newGame(playerCount){
+  const request = ++boardRequest;
   const lib = await loadCardLibrary();
   const trainers = await loadTrainers();
+  if (request !== boardRequest) return false;
   lastLoadError = null;
-  state = makeEmptyState();
+  resetBoardInteraction();
+  state = createGameState(playerCount, lib, trainers);
   ui.errorMessage = "";
-  state.createdAt = new Date().toISOString();
-  state.sessionEndedAt = null;
+  resetSessionTimer();
+  renderAll();
+  return true;
+}
 
-  state.tokenPool = makeTokenPoolByPlayerCount(playerCount);
+function createGameState(playerCount, lib, trainers, random = Math.random) {
+  const game = makeEmptyState();
+  game.tokenPool = makeTokenPoolByPlayerCount(playerCount);
 
-  state.players = [];
+  game.players = [];
   for (let i=0;i<playerCount;i++){
-    state.players.push({
+    game.players.push({
       id: `P${i}`,
       name: trainers[i].name,
       aiLevel: i === 0 ? DISABLED_AI_LEVEL : DEFAULT_AI_LEVEL,
@@ -22,17 +30,15 @@ async function newGame(playerCount){
       tokens: [0,0,0,0,0,0], // counts by color
     });
   }
-  state.players[0].isStarter = true;
-  state.currentPlayerIndex = 0;
-  state.turn = 1;
-  state.perTurn = { evolved: false, primaryAction: null };
+  game.players[0].isStarter = true;
+  game.currentPlayerIndex = 0;
+  game.turn = 1;
+  game.perTurn = { evolved: false, primaryAction: null };
 
-  state.decks = buildDecksFromLibrary(lib);
-  refillMarketFromDecks();
+  game.decks = buildDecksFromLibrary(lib, random);
+  refillMarketFromDecks(game);
 
-  clearSelections();
-  resetSessionTimer();
-  renderAll();
+  return game;
 }
 
 // token 数量按人数

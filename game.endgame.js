@@ -1,36 +1,12 @@
-// ========== 8) 终局触发（≥18 奖杯） ==========
-function checkEndTrigger(){
-  for (const p of state.players){
-    if (totalTrophiesOfPlayer(p) >= 18 && !state.endTriggered){
-      state.endTriggered = true;
-      state.endTriggerTurn = state.turn;
-      toast(`终局触发：${p.name} 奖杯≥18（将在回合平衡后结算）`);
-      break;
-    }
+function recordEndTrigger(game) {
+  if (!game.endTriggered && game.players.some(p => totalTrophiesOfPlayer(p) >= 18)) {
+    game.endTriggered = true;
+    game.endTriggerTurn = game.turn;
   }
 }
 
-function hasAnyPlayerReachedVictoryThreshold(){
-  return state.players.some(p => totalTrophiesOfPlayer(p) >= 18);
-}
-
-function shouldResolveVictory(isLastPlayerOfRound){
-  if (state.victoryResolved) return false;
-
-  if (!state.endTriggered && hasAnyPlayerReachedVictoryThreshold()){
-    state.endTriggered = true;
-    state.endTriggerTurn = state.turn;
-  }
-
-  if (!state.endTriggered) return false;
-
-  if (state.turn > state.endTriggerTurn) return true;
-  if (state.turn === state.endTriggerTurn && isLastPlayerOfRound) return true;
-  return false;
-}
-
-function resolveVictory(){
-  const ranking = state.players.map((p, idx) => ({
+function rankPlayers(game) {
+  const ranking = game.players.map((p, idx) => ({
     player: p,
     index: idx,
     trophies: totalTrophiesOfPlayer(p),
@@ -43,11 +19,17 @@ function resolveVictory(){
     return a.index - b.index;
   });
 
-  const winner = ranking[0];
-  state.victoryResolved = true;
-  if (!state.sessionEndedAt){
-    state.sessionEndedAt = new Date().toISOString();
+  return ranking;
+}
+
+function finishGameTurn(game) {
+  recordEndTrigger(game);
+  const last = game.currentPlayerIndex === game.players.length - 1;
+  if (game.endTriggered && (game.turn > game.endTriggerTurn || (game.turn === game.endTriggerTurn && last))) {
+    game.victoryResolved = true;
+    return;
   }
-  updateSessionTimerDisplay();
-  showVictoryModal(winner);
+  game.currentPlayerIndex = (game.currentPlayerIndex + 1) % game.players.length;
+  if (last) game.turn++;
+  game.perTurn = { evolved: false, primaryAction: null };
 }
