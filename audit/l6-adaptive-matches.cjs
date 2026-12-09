@@ -12,21 +12,28 @@ const {runSeedShards} = require("../training/seed-workers.cjs");
 const {randomSource} = require("../training/random-legal.cjs");
 const {interval} = require("./seed-interval.cjs");
 
-function evaluateSeed(seed) {
+function evaluateSeed(seed, variants = ["fixed","adaptive"]) {
   const games = [];
   for (const n of [2,3,4]) for (let seat=0; seat<n; seat++) {
     const row = {n, seat};
-    for (const variant of ["fixed","adaptive"]) {
+    for (const variant of variants) {
       const stats = {decisions:0, nodes:0, wide:0, deep:0, outsideFour:0};
-      function record({nodes, width, depth, chosenRank}) {
+      if (variant === "review") Object.assign(stats,{reviewed:0, completed:0, promoted:0});
+      function record({nodes, width, depth, chosenRank, reviewed, completed, promoted}) {
         assert.ok(nodes > 0 && nodes <= limits.nodes);
         stats.decisions++;
         stats.nodes += nodes;
         stats.wide += Number(width > 4);
         stats.deep += Number(depth > 10);
         stats.outsideFour += Number(chosenRank > 4);
+        if (variant === "review") {
+          stats.reviewed += Number(reviewed);
+          stats.completed += Number(completed);
+          stats.promoted += Number(promoted);
+        }
       }
-      const choose = variant === "adaptive" ? createAdaptiveTeacher(model,record) : createTeacher(model,4,record);
+      const choose = variant === "fixed" ? createTeacher(model,4,record) :
+        createAdaptiveTeacher(model,record,{recheckThird:variant === "review"});
       const result = play(n,seed,game => game.currentPlayerIndex === seat ? choose(game) : baseline(game));
       row[variant] = {...result, ...stats};
     }
@@ -65,5 +72,6 @@ async function main() {
 }
 if (require.main === module) {
   if (isMainThread) main().catch(error => {console.error(error); process.exitCode = 1;});
-  else parentPort.postMessage(workerData.map(evaluateSeed));
+  else parentPort.postMessage(workerData.map(seed => evaluateSeed(seed)));
 }
+module.exports = {evaluateSeed};
