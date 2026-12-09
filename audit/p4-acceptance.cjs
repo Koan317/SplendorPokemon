@@ -3,7 +3,7 @@ const path = require("node:path");
 const {createHash} = require("node:crypto");
 const {generateGame, fingerprint} = require("../training/p4-data.cjs");
 const {rows, metrics} = require("../training/p4-fit.cjs");
-const {randomSource} = require("../training/random-legal.cjs");
+const {interval} = require("./seed-interval.cjs");
 const {evaluateMatches, models: baselineModels} = require("./p4-development.cjs");
 const {measurePredictions} = require("./p4-prediction.cjs");
 if (process.argv.includes("--race")) throw Error("The unpaired race candidate stopped at development");
@@ -13,18 +13,6 @@ const models = paired ? [baselineModels[0],require("../training/"+family+"/l3.js
 const frozen = require("./"+family+"-development.json");
 const fit = require("../training/p4-baseline/fit.json");
 const firstSeed = paired ? 41000 : 40000, seedCount = 64;
-
-function interval(values) {
-  const random = randomSource(317);
-  const means = [];
-  for (let sample=0; sample<5000; sample++) {
-    let sum = 0;
-    for (let j=0; j<values.length; j++) sum += values[Math.floor(random()*values.length)];
-    means.push(sum/values.length);
-  }
-  means.sort((a,b) => a-b);
-  return [means[124],means[4874]];
-}
 
 async function main() {
   if (paired && require("../training/p4-paired/fit.json").fingerprint !== require("../training/p4-paired-fit.cjs").pairedFingerprint()) {
