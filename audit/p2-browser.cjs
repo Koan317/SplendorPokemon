@@ -15,7 +15,7 @@ function snapshot(g) {
     g.players.map(p => [p.hand,p.reserved,p.tokens,p.aiLevel])]);
 }
 
-async function browserScenario(fixture, expected) {
+async function browserScenario(fixture, expected, modelCases) {
   const waitFor = async (check, label) => {
     for (let i=0; i<300; i++) {
       if (check()) return;
@@ -105,6 +105,11 @@ async function browserScenario(fixture, expected) {
     verify(state.history.map(e => e.type).join(",") === "reserveMaster,end,return,end", "P0-04 actions");
     verify(lastAiDecision.seat === 1 && lastAiDecision.ruleId === "L1.end" &&
       lastAiDecision.actionId === "end", "L1 browser decision trace");
+    for (const {board, actionId} of modelCases) {
+      applySavePayload(board);
+      await waitFor(() => state.currentPlayerIndex === 1, "model handoff");
+      verify(state.history[0].id === actionId && lastAiDecision.reason === "scored", "published policy");
+    }
     document.body.dataset.p2 = "PASS";
   } catch (error) {
     document.body.dataset.p2 = "FAIL " + error.message;
@@ -126,10 +131,22 @@ async function main() {
     expected.push(snapshot(g));
   }
   const html = fs.readFileSync(path.join(root,"index.html"),"utf8");
-  const script = snapshot.toString() + "\n(" + browserScenario.toString() + ")(" + fixture + "," + JSON.stringify(expected) + ");";
+  const modelCases = [];
+  for (const [level, file] of Object.entries(sim.publishedModelPaths)) {
+    const board = sim.createSimulation(2,30000);
+    board.players[0].aiLevel = Number(level);
+    board.players[1].aiLevel = -1;
+    const {input} = sim.prepareDecision(board,Number(level));
+    const policy = sim.createValueScorer(require(path.join(root,file)),Number(level));
+    const decision = await sim.scoreDecision(input,policy);
+    modelCases.push({board, actionId: decision.action.id});
+  }
+  const script = snapshot.toString() + "\n(" + browserScenario.toString() + ")(" + fixture + "," +
+    JSON.stringify(expected) + "," + JSON.stringify(modelCases) + ");";
   const page = html.replace("</body>", '<script src="/probe.js"></script></body>');
   const assets = new Set([...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]));
   for (const file of ["cards.json","trainers.json","styles.css"]) assets.add(file);
+  for (const file of Object.values(sim.publishedModelPaths)) assets.add(file);
   const server = http.createServer((req,res) => {
     const file = decodeURIComponent(new URL(req.url,"http://localhost").pathname.slice(1));
     if (file === "index.html") { res.setHeader("Content-Type","text/html; charset=utf-8"); res.end(page); }
@@ -148,7 +165,8 @@ async function main() {
       "--disable-background-networking","--no-first-run","--user-data-dir="+profile,"--virtual-time-budget=30000",
       "--dump-dom","http://127.0.0.1:"+server.address().port+"/index.html"], { timeout:60000, maxBuffer:4e6 });
     assert.equal(stdout.match(/<body[^>]*data-p2="([^"]*)"/)?.[1], "PASS");
-    console.log("PASS | Chrome: seven UI transitions match independent simulation; save/restore, stale AI, L5 handoff and original P0-04 full-reserve stall.");
+    console.log("PASS | Chrome: seven UI transitions, save/restore, stale AI, L5 handoff, P0-04 and " +
+      modelCases.length + " published model handoff(s).");
   } finally {
     server.close();
     if (path.dirname(profile) === temp && path.basename(profile).startsWith("splendor-p2-")) {

@@ -1,6 +1,11 @@
 // Schedule one browser action per decision. Each completion rechecks the active board.
 let activeAiDecision = null;
 let lastAiDecision = null;
+const scoreBrowserAction = createGameScorer(PUBLISHED_MODEL_PATHS, async file => {
+  const response = await fetch(file, {signal: AbortSignal.timeout(5000)});
+  if (!response.ok) throw new Error("Model unavailable: " + response.status);
+  return response.json();
+});
 function cancelAiDecision() {
   activeAiDecision?.abort();
   activeAiDecision = null;
@@ -18,7 +23,7 @@ function maybeAutoPlay() {
     if (controller.signal.aborted || game !== state || seat !== state.currentPlayerIndex ||
         difficulty !== getPlayerAiLevel(currentPlayer(), seat)) return;
     const ticket = prepareDecision(game, difficulty);
-    const result = await decideGameAction(ticket.input, scoreLegacyActions, controller.signal);
+    const result = await decideGameAction(ticket.input, scoreBrowserAction, controller.signal);
     if (controller.signal.aborted || !decisionIsCurrent(state, ticket) ||
         difficulty !== getPlayerAiLevel(currentPlayer(), seat)) return;
     lastAiDecision = { seat, revision: ticket.revision, reason: result.reason, ruleId: result.ruleId, actionId: result.action?.id };

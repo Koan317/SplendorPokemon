@@ -83,3 +83,20 @@ test("Each candidate plays complete deterministic 2/3/4-player self-play games",
     }
   }
 });
+
+test("Published policy retries a failed asset load and shares a successful load", async () => {
+  const game = sim.createSimulation(2, 30000);
+  const input = sim.prepareDecision(game,1).input;
+  let loads = 0;
+  const score = sim.createGameScorer(sim.publishedModelPaths, () => {
+    if (++loads === 1) throw Error("unavailable");
+    return models[0];
+  });
+  const fallback = await sim.scoreDecision(input,score);
+  assert.equal(fallback.reason, "policy-error");
+  assert.equal(fallback.action.id, input.actions[0].id);
+  const [a,b] = await Promise.all([score(input),score(input)]);
+  assert.equal(loads,2);
+  assert.deepEqual(a,b);
+  assert.deepEqual(a, sim.createValueScorer(models[0],1)(input));
+});

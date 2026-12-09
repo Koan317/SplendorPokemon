@@ -3,11 +3,14 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 const context = vm.createContext({ setTimeout, clearTimeout });
-const modules = ["constants", "state", "utils", "data", "market", "init", "rules", "endgame", "engine", "storage", "features", "value-model", "l1", "decision", "ai"];
+const modules = ["constants", "state", "utils", "data", "market", "init", "rules", "endgame", "engine", "storage", "features", "value-model", "l1", "decision", "ai", "policy"];
 for (const name of modules) {
   const file = path.join(__dirname, "game." + name + ".js");
   vm.runInContext(fs.readFileSync(file, "utf8"), context, { filename: file });
 }
+
+const publishedModelPaths = vm.runInContext("PUBLISHED_MODEL_PATHS", context);
+const runtimeScorer = context.createGameScorer(publishedModelPaths, file => require(path.join(__dirname,file)));
 
 function createSimulation(playerCount, seed) {
   if (![2,3,4].includes(playerCount) || !Number.isInteger(seed)) throw new RangeError("Expected 2–4 players and an integer seed");
@@ -22,7 +25,7 @@ function createSimulation(playerCount, seed) {
 }
 
 // Caller supplies the budget and may save each observation/decision as a training sample.
-async function runSimulation(game, { levels, scorer = context.scoreLegacyActions, maxActions, signal, onDecision }) {
+async function runSimulation(game, { levels, scorer = runtimeScorer, maxActions, signal, onDecision }) {
   if (levels?.length !== game.players.length || !Number.isInteger(maxActions) || maxActions < 1) {
     throw new RangeError("Expected one difficulty per player and a positive action budget");
   }
@@ -41,6 +44,8 @@ async function runSimulation(game, { levels, scorer = context.scoreLegacyActions
 }
 
 module.exports = {
+  publishedModelPaths,
+  createGameScorer: context.createGameScorer,
   createSimulation,
   runSimulation,
   makeSavePayload: context.makeSavePayload,

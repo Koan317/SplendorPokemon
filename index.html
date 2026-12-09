@@ -149,7 +149,7 @@
     <div id="aiInfoModal" class="modal hidden">
         <div class="modal-content ai-info-modal">
             <h2>AI说明</h2>
-            <p>入门按固定顺序执行合法动作，其余难度当前使用启发式评分。</p>
+            <p>入门按固定顺序选择合法动作。简单使用离线训练的模型评估每个合法动作。标准、进阶和大师当前使用启发式评分。</p>
             <div class="ai-info-table-wrapper">
                 <table class="ai-info-table">
                     <thead><tr><th>难度</th><th>可用信息</th></tr></thead>
@@ -187,6 +187,8 @@
     <script src="game.render.js"></script>
     <script src="game.modals.js"></script>
     <script src="game.ai.js"></script>
+    <script src="game.value-model.js"></script>
+    <script src="game.policy.js"></script>
     <script src="game.ai-turn.js"></script>
     <script src="game.events.js"></script>
     <script src="game.startup.js"></script>
