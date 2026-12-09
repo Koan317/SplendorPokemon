@@ -51,3 +51,22 @@ test("Paired interference labels preserve both the focal seat and its preselecte
     for (const w of [r.controlWinner,r.alternativeWinner]) assert.ok(Number.isInteger(w) && w >= 0 && w < r.n);
   }
 });
+
+test("Fitted L4 finishes reproducible all-L4 games at every supported player count", async () => {
+  const score = sim.createEvidenceScorer(require("../training/p5-intervention/l4.json"),base);
+  for (const n of [2,3,4]) {
+    let firstTrace;
+    for (let replay=0; replay<2; replay++) {
+      const game = sim.createSimulation(n,52200);
+      const result = await sim.runSimulation(game,{levels:Array(n).fill(3),scorer:score,maxActions:600,
+        onDecision(input,decision) {
+          assert.equal(decision.reason,"scored");
+          assert.ok(input.actions.some(a => a.id === decision.action.id));
+        }});
+      assert.equal(result.reason,"terminal");
+      const trace = JSON.stringify(game.history);
+      if (replay) assert.equal(trace,firstTrace);
+      firstTrace = trace;
+    }
+  }
+});
