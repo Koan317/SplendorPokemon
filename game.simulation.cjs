@@ -84,6 +84,8 @@ module.exports = {
   compareRaceActions: context.compareRaceActions,
   createValueScorer: context.createPairedScorer,
   enumerateActions: context.enumerateActions,
+  costDeficit: context.aiCostDeficit,
+  canAfford: context.canAfford,
   applyGameAction: context.applyGameAction,
   simulateGameAction: context.simulateGameAction,
   prepareDecision: context.prepareDecision,
