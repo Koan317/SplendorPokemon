@@ -2,17 +2,17 @@
 const OWN_PAIR_FEATURES = [...OWN_FEATURES,"baseProbability","capture","evolution","reservation",
   "takeDifferent","takeSame","readySafePoints","affordableChoices","earlyCapturedDiscount","lateCapturedPoints"];
 
-function ownFinalists(input,base) {
+function ownFinalists(input,base,limit=3) {
   const rows = ownActionRows(input);
   const n = input.observation.playerCount;
   const scores = rows.map(r => ({id:r.id,value:r.terminalWin ?? valueProbability(base.weights[n],r.x)}));
-  const order = rows.map((r,i) => i).sort((a,b) => scores[b].value-scores[a].value).slice(0,3);
+  const order = rows.map((r,i) => i).sort((a,b) => scores[b].value-scores[a].value).slice(0,limit);
   if (order.length<2 || rows[order[0]].terminalWin !== null) return {scores,options:[]};
   const board = publicCounterfactualBoard(input);
   const seat = board.currentPlayerIndex;
   const rivals = board.players.filter((_,i) => i!==seat);
   const options = [];
-  for (const i of order) {
+  for (const [position,i] of order.entries()) {
     if (rows[i].terminalWin !== null) continue;
     const action = input.actions[i];
     const next = projectOwnAction(board,action);
@@ -34,9 +34,21 @@ function ownFinalists(input,base) {
     const x = [...rows[i].x,scores[i].value,Number(action.type==="buy"),Number(action.type==="evolve"),
       Number(action.type.startsWith("reserve")),Number(action.type==="take3"),Number(action.type==="take2"),
       safePoints/5,ready/10,(1-urgency)*(target?.reward?.number || 0),urgency*(target?.point || 0)/5];
-    options.push({index:i,id:action.id,x});
+    options.push({index:i,id:action.id,rank:position+1,x});
   }
   return {scores,options};
+}
+
+function adjustOwnPairScores(scores,options,model,n) {
+  if (!model.mix[n] || options.length<2) return scores;
+  const first = options[0];
+  const anchor = scores[first.index].value;
+  for (const other of options.slice(1)) {
+    const gain = other.x.reduce((s,v,i) => s+model.weights[n][i]*(v-first.x[i]),0);
+    const value = scores[other.index].value;
+    scores[other.index].value = Math.max(1e-9,Math.min(1-1e-9,value+model.mix[n]*(anchor+gain-value)));
+  }
+  return scores;
 }
 
 function createOwnPairScorer(model,base) {
@@ -50,14 +62,6 @@ function createOwnPairScorer(model,base) {
     const n = input.observation.playerCount;
     if (model.mix[n]===0) return baseScore(input);
     const {scores,options} = ownFinalists(input,base);
-    if (options.length<2) return scores;
-    const first = options[0];
-    const anchor = scores[first.index].value;
-    for (const other of options.slice(1)) {
-      const gain = other.x.reduce((s,v,i) => s+model.weights[n][i]*(v-first.x[i]),0);
-      const value = scores[other.index].value;
-      scores[other.index].value = Math.max(1e-9,Math.min(1-1e-9,value+model.mix[n]*(anchor+gain-value)));
-    }
-    return scores;
+    return adjustOwnPairScores(scores,options,model,n);
   };
 }

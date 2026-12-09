@@ -1,0 +1,22 @@
+{
+  "base": "68e7e6f48c3a1e89162391be89fe01beeb1a65dd408ee80a1fae00fcc7cd1418",
+  "paired": "72a267099e18b7d5803cbf0c7738f08978372c5f7c5c650be0bb4be9aabe0547",
+  "opponent": "c4948bf78648da899b4e492a8bb154be416df446b3de11349eacee027a1b57dc",
+  "splits": {
+    "train": {
+      "referenceGames": 480,
+      "pairs": 4800,
+      "sha256": "54a01aa22a48098f68396c4eedeea47a85330d771f914fc1a38c274aee48ffb7"
+    },
+    "validation": {
+      "referenceGames": 96,
+      "pairs": 960,
+      "sha256": "41569bada0ba817a3150b4fa227e9edbec72270f7cad9bc60e30ac3341c99305"
+    },
+    "probe": {
+      "referenceGames": 144,
+      "pairs": 1440,
+      "sha256": "3afbb2780148ed9e6dcdc9ff459bd5d265313fa23f28507b1c9e7a639a7e4993"
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "players": 3,
+  "policy": "networkAll",
+  "games": 192,
+  "counts": {
+    "take3 -> take2": 1394,
+    "buy -> take2": 408,
+    "take3 -> reserve": 291,
+    "buy -> buy": 7,
+    "buy -> reserve": 88,
+    "take3 -> buy": 20,
+    "reserveMaster -> evolve": 2,
+    "reserveMaster -> buy": 2,
+    "take3 -> reserveMaster": 9,
+    "return -> return": 7,
+    "reserveMaster -> take2": 1,
+    "evolve -> take2": 3,
+    "take3 -> evolve": 6,
+    "reserve -> buy": 1,
+    "buy -> take3": 2,
+    "take2 -> buy": 1,
+    "evolve -> reserve": 1,
+    "buy -> reserveMaster": 1
+  }
+}
