@@ -18,11 +18,10 @@ function maybeAutoPlay() {
     if (controller.signal.aborted || game !== state || seat !== state.currentPlayerIndex ||
         difficulty !== getPlayerAiLevel(currentPlayer(), seat)) return;
     const ticket = prepareDecision(game, difficulty);
-    // P2 keeps the legacy heuristic for L2–L5; P3 validates the first-legal rule policy.
     const result = await decideGameAction(ticket.input, scoreLegacyActions, controller.signal);
     if (controller.signal.aborted || !decisionIsCurrent(state, ticket) ||
         difficulty !== getPlayerAiLevel(currentPlayer(), seat)) return;
-    lastAiDecision = { seat, revision: ticket.revision, reason: result.reason, actionId: result.action?.id };
+    lastAiDecision = { seat, revision: ticket.revision, reason: result.reason, ruleId: result.ruleId, actionId: result.action?.id };
     if (result.action) await playBoardAction(result.action);
   }
   run().catch(error => {

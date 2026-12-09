@@ -3,7 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 const context = vm.createContext({ setTimeout, clearTimeout });
-const modules = ["constants", "state", "utils", "data", "market", "init", "rules", "endgame", "engine", "storage", "features", "decision", "ai"];
+const modules = ["constants", "state", "utils", "data", "market", "init", "rules", "endgame", "engine", "storage", "features", "l1", "decision", "ai"];
 for (const name of modules) {
   const file = path.join(__dirname, "game." + name + ".js");
   vm.runInContext(fs.readFileSync(file, "utf8"), context, { filename: file });

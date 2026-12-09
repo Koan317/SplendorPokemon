@@ -47,8 +47,8 @@ function selectScoredAction(actions, scores) {
 }
 
 function decideGameAction(input, scorer, signal, timeoutMs) {
-  if (input.difficulty === 0 && input.actions.length && !signal?.aborted) {
-    return Promise.resolve({ action: input.actions[0], reason: "first-legal" });
+  if (input.difficulty === 0 && !signal?.aborted) {
+    return Promise.resolve(chooseL1Action(input.actions));
   }
   return scoreDecision(input, scorer, signal, timeoutMs);
 }

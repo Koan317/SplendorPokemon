@@ -103,6 +103,8 @@ async function browserScenario(fixture, expected) {
     applySavePayload(stuck);
     await waitFor(() => state.turn === 2 && state.currentPlayerIndex === 0, "P0-04 released");
     verify(state.history.map(e => e.type).join(",") === "reserveMaster,end,return,end", "P0-04 actions");
+    verify(lastAiDecision.seat === 1 && lastAiDecision.ruleId === "L1.end" &&
+      lastAiDecision.actionId === "end", "L1 browser decision trace");
     document.body.dataset.p2 = "PASS";
   } catch (error) {
     document.body.dataset.p2 = "FAIL " + error.message;
