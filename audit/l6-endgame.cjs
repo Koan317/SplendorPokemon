@@ -92,4 +92,4 @@ if (require.main===module) {
   if (isMainThread) main().catch(error=>{console.error(error);process.exitCode=1;});
   else parentPort.postMessage(workerData.map(({seed,seat})=>inspect(seed,seat)));
 }
-module.exports = {summarize};
+module.exports = {inspect,summarize};
