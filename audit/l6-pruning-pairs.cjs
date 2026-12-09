@@ -95,4 +95,4 @@ if (require.main === module) {
   if (isMainThread) main().catch(error => {console.error(error);process.exitCode=1;});
   else parentPort.postMessage(workerData.map(compare));
 }
-module.exports = {freshSeeds};
+module.exports = {freshSeeds, finish};
