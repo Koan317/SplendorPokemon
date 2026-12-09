@@ -1,0 +1,22 @@
+{
+  "referenceGames": 576,
+  "pairHash": "841c1d8d3ac07b6d8e51bd4cb73b48382b60e8d929d741b9d1ffbe8597ebb9a0",
+  "baseHash": "68e7e6f48c3a1e89162391be89fe01beeb1a65dd408ee80a1fae00fcc7cd1418",
+  "stats": {
+    "2": {
+      "pairs": 960,
+      "gained": 104,
+      "lost": 143
+    },
+    "3": {
+      "pairs": 1536,
+      "gained": 202,
+      "lost": 273
+    },
+    "4": {
+      "pairs": 1536,
+      "gained": 210,
+      "lost": 252
+    }
+  }
+}
