@@ -14,7 +14,8 @@ async function play(seed,players,seat,enabled,timings,model) {
   const levels = Array(players).fill(2);
   if (enabled) levels[seat] = 3;
   let first = null, changes = 0, evaluatedTies = 0;
-  const policy = sim.createInterferenceScorer(model,base,event => {
+  const create = model.version === 2 ? sim.createEvidenceScorer : sim.createInterferenceScorer;
+  const policy = create(model,base,event => {
     evaluatedTies++;
     if (event.selectedId === event.baseId) return;
     changes++;
@@ -79,8 +80,11 @@ async function evaluate(firstSeed,count,model = l4) {
 
 async function main() {
   const guarded = process.argv.includes("--guarded");
-  const report = guarded ? await evaluate(52100,24,{...l4,minimumGain:0.005}) : await evaluate(52000,8);
-  fs.writeFileSync(path.join(__dirname,guarded ? "p5-guarded-development.json" : "p5-development.json"),JSON.stringify(report)+"\n");
+  const paired = process.argv.includes("--paired");
+  const report = paired ? await evaluate(52200,24,require("../training/p5-intervention/l4.json")) :
+    guarded ? await evaluate(52100,24,{...l4,minimumGain:0.005}) : await evaluate(52000,8);
+  const file = paired ? "p5-paired-development.json" : guarded ? "p5-guarded-development.json" : "p5-development.json";
+  fs.writeFileSync(path.join(__dirname,file),JSON.stringify(report)+"\n");
   console.log(JSON.stringify(report.summary));
   if (!report.summary.completed) process.exitCode = 1;
 }
