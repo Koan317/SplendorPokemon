@@ -4,14 +4,15 @@ const {createHash} = require("node:crypto");
 const sim = require("../game.simulation.cjs");
 const {generate, samples, fingerprint} = require("./p4-data.cjs");
 
-function rows(dataset) {
+function rows(dataset, l3Rows = sim.valueActionRows) {
   if (dataset.rulesAndFeatures !== fingerprint()) throw Error("Replay version mismatch");
   const result = {1: [], 2: []};
   for (const game of dataset.games) {
     for (const sample of samples(game)) {
       const {input, chosenId, label} = sample;
       const action = input.actions.find(a => a.id === chosenId);
-      const [row] = sim.valueActionRows({...input, actions: [action]});
+      const encode = input.difficulty === 2 ? l3Rows : sim.valueActionRows;
+      const [row] = encode({...input, actions: [action]});
       if (!row.x.every(Number.isFinite)) throw Error("Nonfinite features in " + game.id);
       result[input.difficulty].push({x: row.x, label, playerCount: game.players});
     }
@@ -33,8 +34,8 @@ function metrics(weights, rows) {
   return {loss: loss/rows.length, brier: brier/rows.length, ece, bins};
 }
 
-function fit(train, development, difficulty) {
-  let weights = sim.valueFeatures.map(() => 0);
+function fit(train, development, difficulty, features = sim.valueFeatures, version = 1) {
+  let weights = features.map(() => 0);
   let bestLoss = Infinity, best, bestEpoch;
   const curve = [];
   let randomState = 317;
@@ -54,7 +55,7 @@ function fit(train, development, difficulty) {
     curve.push({epoch: epoch+1, loss, brier});
     if (loss < bestLoss) { bestLoss = loss; best = weights.slice(); bestEpoch = epoch+1; }
   }
-  return {model: {version: 1, difficulty, features: sim.valueFeatures, weights: best},
+  return {model: {version, difficulty, features, weights: best},
     report: {bestEpoch, curve, trainRows: train.length, devRows: development.length,
       development: metrics(best, development)}};
 }
@@ -91,4 +92,4 @@ async function main() {
   fs.writeFileSync(path.join(outputDir, "fit.json"), JSON.stringify(report,null,2) + "\n");
 }
 if (require.main === module) main().catch(error => { console.error(error); process.exitCode = 1; });
-module.exports = {rows, metrics};
+module.exports = {rows, metrics, fit};

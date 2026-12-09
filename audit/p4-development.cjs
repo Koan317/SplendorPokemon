@@ -7,13 +7,9 @@ const {createRandomLegalScorer} = require("../training/random-legal.cjs");
 
 const modelDir = path.resolve(__dirname, "../training/p4-baseline");
 const models = [2,3].map(n => require(path.join(modelDir, "l" + n + ".json")));
-const [scoreL2, scoreL3] = models.map(m => sim.createValueScorer(m, m.difficulty));
-const masked = input => scoreL3({...input, observation: {...input.observation,
-  players: input.observation.players.filter(p => p.isSelf), history: []}});
-const policies = {L2: scoreL2, L3: scoreL3, L3masked: masked};
 const levels = {L1: 0, random: 1, L2: 1, L3: 2, L3masked: 2};
 
-async function play(players, seed, seat, policy, opponent, timings) {
+async function play(players, seed, seat, policy, opponent, timings, policies) {
   const game = sim.createSimulation(players, seed);
   const seats = Array.from({length: players}, (_,i) => i === seat ? policy : opponent);
   const random = seats.map((_,i) => createRandomLegalScorer(seed*65537 + players*32 + (i-seat+players)%players));
@@ -35,14 +31,17 @@ async function play(players, seed, seat, policy, opponent, timings) {
     ...(outcome.reason === "terminal" ? {} : {tail: game.history.slice(-12).map(e => e.id)})};
 }
 
-async function evaluateMatches(split, firstSeed, seedCount) {
+async function evaluateMatches(split, firstSeed, seedCount, candidates = models) {
+  const [L2,L3] = candidates.map(m => sim.createValueScorer(m, m.difficulty));
+  const policies = {L2,L3,L3masked: input => L3({...input, observation: {...input.observation,
+    players: input.observation.players.filter(p => p.isSelf), history: []}})};
   const groups = [];
   const timings = {L2: [], L3: [], L3masked: []};
   for (const [policy, opponent] of [["L2","L1"],["L2","random"],["L3","L2"],["L3masked","L2"]]) {
     for (const players of [2,3,4]) {
       const games = [];
       for (let seed=firstSeed; seed<firstSeed+seedCount; seed++) {
-        for (let seat=0; seat<players; seat++) games.push(await play(players,seed,seat,policy,opponent,timings));
+        for (let seat=0; seat<players; seat++) games.push(await play(players,seed,seat,policy,opponent,timings,policies));
       }
       const completed = games.filter(g => g.reason === "terminal").length;
       groups.push({policy, opponent, players, games, completed, wins: games.filter(g => g.winner === g.seat).length});
@@ -53,14 +52,17 @@ async function evaluateMatches(split, firstSeed, seedCount) {
     ms.sort((a,b) => a-b);
     latency[policy] = {decisions: ms.length, medianMs: ms[Math.ceil(ms.length/2)-1], p95Ms: ms[Math.ceil(ms.length*0.95)-1]};
   }
-  const modelHashes = models.map(m => createHash("sha256").update(JSON.stringify(m)).digest("hex"));
+  const modelHashes = candidates.map(m => createHash("sha256").update(JSON.stringify(m)).digest("hex"));
   return {split, firstSeed, seedCount, maxActions: 600,
     node: process.version, cpu: os.cpus()[0].model, modelHashes, latency, groups};
 }
 
 async function main() {
-  const report = await evaluateMatches("development",30000,4);
-  fs.writeFileSync(path.join(__dirname, "p4-development.json"), JSON.stringify(report,null,2) + "\n");
+  const race = process.argv.includes("--race");
+  const candidates = race ? [models[0],require("../training/p4-race/l3.json")] : models;
+  const report = await evaluateMatches("development",race ? 31000 : 30000,race ? 16 : 4,candidates);
+  const file = race ? "p4-race-development.json" : "p4-development.json";
+  fs.writeFileSync(path.join(__dirname,file), JSON.stringify(report,null,race ? 0 : 2) + "\n");
   if (report.groups.some(g => g.completed !== g.games.length)) process.exitCode = 1;
 }
 module.exports = {evaluateMatches, models};
