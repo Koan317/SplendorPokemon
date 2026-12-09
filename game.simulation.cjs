@@ -3,7 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 const context = vm.createContext({ setTimeout, clearTimeout });
-const modules = ["constants", "state", "utils", "data", "market", "init", "rules", "endgame", "engine", "storage", "features", "value-model", "race-value", "paired-value", "interference", "intervention-value", "l1", "decision", "ai", "policy"];
+const modules = ["constants", "state", "utils", "data", "market", "init", "rules", "endgame", "engine", "storage", "features", "value-model", "race-value", "paired-value", "interference", "intervention-value", "intervention-outlook", "l1", "decision", "ai", "policy"];
 for (const name of modules) {
   const file = path.join(__dirname, "game." + name + ".js");
   vm.runInContext(fs.readFileSync(file, "utf8"), context, { filename: file });
@@ -63,6 +63,10 @@ module.exports = {
   createEvidenceScorer: context.createEvidenceScorer,
   interventionFeatureNames: vm.runInContext("INTERVENTION_FEATURES.slice()",context),
   interventionFeatures: context.interventionFeatures,
+  interventionCohort: context.interventionCohort,
+  interventionOutlook: context.interventionOutlook,
+  visibleOptions: context.visibleOptions,
+  outlookFeatures: vm.runInContext("OUTLOOK_FEATURES.slice()",context),
   scoreInterference: context.scoreInterference,
   selectThreat: context.selectThreat,
   publicCounterfactualBoard: context.publicCounterfactualBoard,

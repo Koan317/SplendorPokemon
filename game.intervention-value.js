@@ -3,6 +3,11 @@ const INTERVENTION_FEATURES = ["bias","players","round","lead","threat","reducti
   "ownReach","ownReady","ownDiscounts","ownVariety","ownEvolutions","ownMarketBreadth","ownReserveReach",
   "rivalReach","rivalReady","rivalDiscounts","rivalVariety","rivalEvolutions","rivalMarketBreadth","rivalReserveReach"];
 
+function interventionCohort(players,id,round) {
+  const phase = round <= 3 ? "opening" : round <= 12 ? "middle" : "late";
+  return [players,id.split(":")[0],phase].join("/");
+}
+
 function publicResources(board, seat) {
   const player = board.players[seat];
   const bonus = rewardBonusesOfPlayer(player);
@@ -42,10 +47,18 @@ function interventionFeatures(input, proposal) {
 }
 
 function createEvidenceScorer(model,baseScore,trace) {
-  if (model?.version !== 2 || model.difficulty !== 3 ||
-    JSON.stringify(model.features) !== JSON.stringify(INTERVENTION_FEATURES) ||
+  const outlook = model?.version === 3;
+  const features = outlook ? OUTLOOK_FEATURES : INTERVENTION_FEATURES;
+  if (![2,3].includes(model?.version) || model.difficulty !== 3 ||
+    JSON.stringify(model.features) !== JSON.stringify(features) ||
     [model.ownWeights,model.targetWeights].some(w => !Array.isArray(w) ||
-      w.length !== INTERVENTION_FEATURES.length || !w.every(Number.isFinite))) throw new RangeError("Invalid intervention evidence");
+      w.length !== features.length || !w.every(Number.isFinite))) throw new RangeError("Invalid intervention evidence");
+  if (outlook && (!model.cohortMargins || typeof model.cohortMargins !== "object" || Array.isArray(model.cohortMargins) ||
+      !Object.entries(model.cohortMargins).every(([key,v]) => /^[234]\/[a-zA-Z0-9]+\/(opening|middle|late)$/.test(key) &&
+        Number.isFinite(v) && v >= 0))) {
+    throw new RangeError("Invalid intervention cohorts");
+  }
+  const margins = new Map(Object.entries(model.cohortMargins ?? {}));
   let proposal;
   const proposed = createInterferenceScorer(model.threat,baseScore,event => {proposal = event;});
   const ownWeights = model.ownWeights.slice();
@@ -57,11 +70,15 @@ function createEvidenceScorer(model,baseScore,trace) {
       if (proposal) trace?.(proposal);
       return scores;
     }
-    const x = interventionFeatures(input,proposal);
-    const estimate = w => w.reduce((sum,v,i) => sum+v*x[i],0);
-    if (estimate(ownWeights) >= 0 && estimate(targetWeights) < 0) {
-      trace?.(proposal);
-      return scores;
+    const o = input.observation;
+    const margin = outlook ? margins.get(interventionCohort(o.playerCount,proposal.selectedId,o.turn)) : 0;
+    if (margin !== undefined) {
+      const x = outlook ? interventionOutlook(input,proposal,baseScore) : interventionFeatures(input,proposal);
+      const estimate = w => w.reduce((sum,v,i) => sum+v*x[i],0);
+      if (estimate(ownWeights) >= margin && estimate(targetWeights) < -margin) {
+        trace?.(proposal);
+        return scores;
+      }
     }
     trace?.({...proposal,selectedId:proposal.baseId,after:proposal.baseAfter});
     // The intervention policy promotes only its preferred tied actions to 2.

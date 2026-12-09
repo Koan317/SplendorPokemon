@@ -47,3 +47,5 @@
 脚本退出码为 1，正式结果保留在[逐对记录及门槛裁定](../audit/p5-acceptance.json)。工程检查与完整对局测试通过。P5 模型质量未通过，进阶档仍使用原有策略。54,000–54,063 封存，不再用于选模型或调参。后续开发应在训练或开发编号上检查干扰效果估计，验证能改善未参与训练的对局后，再用新的编号复验。
 
 批次末复跑 `node --test audit/p0-baseline.cjs audit/p2-engine.test.cjs audit/p3-l1.test.cjs audit/p4-model.test.cjs audit/p4-race.test.cjs audit/p4-paired.test.cjs audit/p5-interference.test.cjs audit/p5-evidence.test.cjs`，47 项通过，含全 L4 的 2–4 人完整对局及独立重复运行。另跑 `node audit/p2-browser.cjs`，Chrome 中七步游戏交互、存读档、旧任务取消、已发布 L2/L3 回合交接均通过。
+
+后续批次重放了 2,210 对续局。修正候选在 64 次开发洗牌、576 对整局对照中，自身胜率差为 −0.43 个百分点，目标胜率差为 +0.26 个百分点，未满足重新进入正式验收的条件。[返工方法、两局输赢翻转及工程测试](AI_P5_REPLAY.md)

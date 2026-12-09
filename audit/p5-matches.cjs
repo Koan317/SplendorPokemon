@@ -14,7 +14,7 @@ async function play(seed,players,seat,enabled,timings,model) {
   const levels = Array(players).fill(2);
   if (enabled) levels[seat] = 3;
   let first = null, changes = 0, evaluatedTies = 0;
-  const create = model.version === 2 ? sim.createEvidenceScorer : sim.createInterferenceScorer;
+  const create = model.version >= 2 ? sim.createEvidenceScorer : sim.createInterferenceScorer;
   const policy = create(model,base,event => {
     evaluatedTies++;
     if (event.selectedId === event.baseId) return;

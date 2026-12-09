@@ -234,6 +234,8 @@ return GuardedInterferenceScores(V, P)
 
 P2 已统一浏览器与无界面规则入口，见 [P2 工程验收记录](AI_P2_ENGINE.md)。P3 已完成 L1 规则分支及 2–4 人完整对局验证，见 [P3 验收记录](AI_P3_BASELINE.md)。P4 已完成 L2/L3 的工程验证和独立质量验收，见 [P4 基线](AI_P4_BASELINE.md)及 [L3 成对续局复验](AI_P4_L3_RETRAIN.md)。当前停留在 P5 的模型质量改进，首次独立验收已记录。[P5 干扰对照及裁定](AI_P5_INTERFERENCE.md)
 
+P5 后续批次已按洗牌编号、人数、动作和回合阶段重放干扰局面，在相同座位与洗牌上对照旧候选、修正候选和 L3。开发数据、最终轮行动特征修正及实测结果见 [P5 改选复盘](AI_P5_REPLAY.md)。
+
 ## P0 局部核验记录 · 2026-12-08
 
 以 `e385210` 为迁移前基线。入口为 `index.html`，由多个普通浏览器脚本共享全局函数，`game.events.js` 绑定事件后由 `game.startup.js` 启动。
