@@ -44,6 +44,7 @@ async function runSimulation(game, { levels, scorer = runtimeScorer, maxActions,
 }
 
 module.exports = {
+  buildDecksFromLibrary: context.buildDecksFromLibrary,
   capacityFeatures: vm.runInContext("CAPACITY_FEATURES.slice()",context),
   capacityChoices: context.capacityChoices,
   capacityUtility: context.capacityUtility,

@@ -16,7 +16,7 @@ function normalization(rows) {
 }
 
 // Optimize squared error in u(alternative) - u(incumbent) against the paired terminal label.
-function fit(rows,validation,kind) {
+function fit(rows,validation,kind,target = label) {
   const norm=normalization(rows);
   const dim=norm.mean.length, width=8;
   const random=randomSource(791);
@@ -25,7 +25,7 @@ function fit(rows,validation,kind) {
   const params=Float64Array.from({length:size},() => kind==="linear" ? 0 : (initialize()-0.5)/Math.sqrt(dim));
   const m=new Float64Array(size), v=new Float64Array(size);
   const normalize=x => x.map((a,i) => Math.max(-6,Math.min(6,(a-norm.mean[i])/norm.scale[i])));
-  const encode=r => ({a:normalize(r.other),b:normalize(r.first),y:label(r)});
+  const encode=r => ({a:normalize(r.other),b:normalize(r.first),y:target(r)});
   const train=rows.map(encode), valid=validation.map(encode);
   function forward(x) {
     if (kind==="linear") return {value:x.reduce((s,a,i) => s+a*params[i],0)};
@@ -89,7 +89,7 @@ function fit(rows,validation,kind) {
     model.output=offsets.map(s => best[s+dim+1]);
   }
   const inferenceLoss=mean(validation.map(r =>
-    (sim.capacityUtility(model,r.other)-sim.capacityUtility(model,r.first)-label(r))**2));
+    (sim.capacityUtility(model,r.other)-sim.capacityUtility(model,r.first)-target(r))**2));
   assert.ok(Math.abs(inferenceLoss-bestLoss)<1e-10);
   return {model,report:{size,bestEpoch,bestLoss,curve}};
 }
@@ -135,3 +135,4 @@ function main() {
   console.log("Frozen capacity comparison",report.modelHash);
 }
 if (require.main===module) main();
+module.exports = {fit};
