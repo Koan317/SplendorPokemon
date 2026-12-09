@@ -8,7 +8,7 @@ function createGameScorer(modelPaths, loadModel) {
     if (!modelPaths[level]) return scoreLegacyActions(input);
     if (!pending.has(level)) {
       const policy = Promise.resolve().then(() => loadModel(modelPaths[level]))
-        .then(model => createTrainedScorer(model, level))
+        .then(model => createPairedScorer(model, level))
         .catch(error => {
           pending.delete(level);
           throw error;

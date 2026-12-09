@@ -1,0 +1,11 @@
+{
+  "fingerprint": "b47ff7a323d77a5e1d4cf92d39c2db764e0632f66d67a2563aee3f50225efdf4",
+  "firstSeed": 23000,
+  "count": 128,
+  "referenceGames": 384,
+  "disagreements": 744,
+  "pairs": 729,
+  "extraWins": 69,
+  "extraLosses": 81,
+  "sha256": "2a04a16361555c058850d08ab0efec2e3999deffbcf8455f4a30f15d9d541c89"
+}

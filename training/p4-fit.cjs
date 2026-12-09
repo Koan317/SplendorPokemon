@@ -23,8 +23,8 @@ function rows(dataset, l3Rows = sim.valueActionRows) {
 function metrics(weights, rows) {
   let loss = 0, brier = 0;
   const bins = Array.from({length: 10}, () => ({n: 0, predicted: 0, won: 0}));
-  for (const {x, label, playerCount} of rows) {
-    const p = weights ? sim.valueProbability(weights, x) : 1/playerCount;
+  for (const {x, label, playerCount, prediction} of rows) {
+    const p = prediction ?? (weights ? sim.valueProbability(weights, x) : 1/playerCount);
     loss -= Math.log(Math.max(1e-12, label ? p : 1-p));
     brier += (p-label)**2;
     const bin = bins[Math.min(9, Math.floor(p*10))];

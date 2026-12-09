@@ -33,8 +33,7 @@ async function play(players, seed, seat, policy, opponent, timings, policies) {
 
 async function evaluateMatches(split, firstSeed, seedCount, candidates = models) {
   const [L2,L3] = candidates.map(m => sim.createValueScorer(m, m.difficulty));
-  const policies = {L2,L3,L3masked: input => L3({...input, observation: {...input.observation,
-    players: input.observation.players.filter(p => p.isSelf), history: []}})};
+  const policies = {L2,L3,L3masked: input => L3(sim.selfOnlyView(input))};
   const groups = [];
   const timings = {L2: [], L3: [], L3masked: []};
   for (const [policy, opponent] of [["L2","L1"],["L2","random"],["L3","L2"],["L3masked","L2"]]) {
@@ -58,11 +57,13 @@ async function evaluateMatches(split, firstSeed, seedCount, candidates = models)
 }
 
 async function main() {
+  const paired = process.argv.includes("--paired");
   const race = process.argv.includes("--race");
-  const candidates = race ? [models[0],require("../training/p4-race/l3.json")] : models;
-  const report = await evaluateMatches("development",race ? 31000 : 30000,race ? 16 : 4,candidates);
-  const file = race ? "p4-race-development.json" : "p4-development.json";
-  fs.writeFileSync(path.join(__dirname,file), JSON.stringify(report,null,race ? 0 : 2) + "\n");
+  const family = paired ? "p4-paired" : race ? "p4-race" : "p4-baseline";
+  const candidates = [models[0],require("../training/"+family+"/l3.json")];
+  const report = await evaluateMatches("development",paired ? 32000 : race ? 31000 : 30000,paired || race ? 16 : 4,candidates);
+  const file = (paired || race ? family : "p4")+"-development.json";
+  fs.writeFileSync(path.join(__dirname,file), JSON.stringify(report,null,paired || race ? 0 : 2) + "\n");
   if (report.groups.some(g => g.completed !== g.games.length)) process.exitCode = 1;
 }
 module.exports = {evaluateMatches, models};
