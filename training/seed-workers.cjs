@@ -2,8 +2,9 @@ const os = require("node:os");
 const {Worker} = require("node:worker_threads");
 
 // Each worker returns one item per input, preserving ordered, whole-seed splits.
-async function runSeedShards(file,items) {
-  const chunk = Math.max(1,Math.ceil(items.length/Math.min(8,os.availableParallelism())));
+async function runSeedShards(file,items,workers = Math.min(8,os.availableParallelism())) {
+  if (!Number.isSafeInteger(workers) || workers < 1) throw new RangeError("Expected a positive worker count");
+  const chunk = Math.max(1,Math.ceil(items.length/workers));
   const jobs = [];
   for (let i=0;i<items.length;i+=chunk) {
     const shard = items.slice(i,i+chunk);

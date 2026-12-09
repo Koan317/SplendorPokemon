@@ -66,3 +66,4 @@ function main() {
     bestEpoch: report.bestEpoch, brier: report.development.brier, chanceBrier: results.chanceValidation.brier}));
 }
 if (require.main === module) main();
+module.exports = {play, baseline, sample};

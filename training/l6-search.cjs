@@ -25,7 +25,8 @@ function evaluateBranch(game, firstId, weights) {
   return {id: firstId, value, branch};
 }
 
-function createTeacher(model) {
+function createTeacher(model, width = budget.width) {
+  if (!Number.isSafeInteger(width) || width < 1) throw new RangeError("Expected a positive search width");
   if (model.version !== 1 || model.difficulty !== 5 ||
       JSON.stringify(model.features) !== JSON.stringify(sim.threatFeatureNames) ||
       model.weights.length !== sim.threatFeatureNames.length || !model.weights.every(Number.isFinite)) {
@@ -35,7 +36,7 @@ function createTeacher(model) {
     const ids = rankedActions(game);
     if (ids.length <= 1) return ids[0] ?? null;
     let bestValue = -Infinity, bestId;
-    for (const id of ids.slice(0, budget.width)) {
+    for (const id of ids.slice(0, width)) {
       const {value} = evaluateBranch(game, id, model.weights);
       if (value > bestValue) { bestValue = value; bestId = id; }
     }
