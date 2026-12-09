@@ -3,12 +3,17 @@ const sim = require("../game.simulation.cjs");
 // Binary, perfect-information, two-player outcomes. Only an official terminal position supplies a label.
 const limits = Object.freeze({nodes:12000, depth:16});
 
-function solveEndgame(game, {nodes = limits.nodes, depth = limits.depth, entryPlies = 1} = {}) {
+function solveEndgame(game, {nodes = limits.nodes, depth = limits.depth, entryPlies = 1, rootPolicy} = {}) {
   if (game.players.length !== 2) throw new RangeError("Expected a two-player position");
   if (![nodes,depth,entryPlies].every(n=>Number.isSafeInteger(n) && n>=0)) {
     throw new RangeError("Expected nonnegative integer search limits");
   }
   const rootSeat = game.currentPlayerIndex;
+  // For a best-response audit the root seat is bound to the same policy on every subsequent move.
+  function choices(board) {
+    if (!rootPolicy || board.victoryResolved || board.currentPlayerIndex!==rootSeat) return sim.enumerateActions(board);
+    return [{id:rootPolicy(board)}];
+  }
   const cutoffs = {nodes:0,depth:0,outside:0};
   let visited = 0;
   function unknown(reason) {
@@ -30,7 +35,7 @@ function solveEndgame(game, {nodes = limits.nodes, depth = limits.depth, entryPl
     if (!board.endTriggered && depth-remaining >= entryPlies) return unknown("outside");
     const acting = board.currentPlayerIndex;
     let unresolved, losing;
-    for (const action of sim.enumerateActions(board)) {
+    for (const action of choices(board)) {
       const result = follow(board,action.id,remaining);
       if (result.winner === acting) return result;
       if (result.winner === null) unresolved ??= result;
@@ -38,7 +43,7 @@ function solveEndgame(game, {nodes = limits.nodes, depth = limits.depth, entryPl
     }
     return unresolved ?? losing;
   }
-  const actions = Array.from(sim.enumerateActions(game),({id})=>({id,...follow(game,id,depth)}));
+  const actions = Array.from(choices(game),({id})=>({id,...follow(game,id,depth)}));
   const wins = actions.filter(a=>a.winner===rootSeat);
   let winner = null;
   if (game.victoryResolved) winner = sim.rankPlayers(game)[0].index;

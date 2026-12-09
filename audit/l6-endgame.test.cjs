@@ -60,6 +60,26 @@ test("unresolved siblings cannot establish a loss, and a known win survives budg
   assert.throws(()=>solveEndgame(sim.createSimulation(3,113)),RangeError);
 });
 
+test("a winning first move can still lose when the acting policy controls the follow-up",()=>{
+  const game=sim.simulateGameAction(lastRound(),"end");
+  const card=game.market.slotsByLevel[1][0];
+  game.players[1].hand.push({...card,id:"base",name:"base",point:0,
+    evolution:{name:"upgrade",cost:{ball_color:0,number:0}}});
+  game.market.slotsByLevel[1][1]={...card,id:"upgrade",name:"upgrade",point:0,evolution:null};
+  const evolve=sim.enumerateActions(game).find(a=>a.type==="evolve" && a.cardId==="upgrade").id;
+  const proof=solveEndgame(game);
+  assert.equal(proof.actions.find(a=>a.id===evolve).winner,1);
+  const choose=board=>{
+    const actions=sim.enumerateActions(board);
+    if (!board.perTurn.evolved) return evolve;
+    return (actions.find(a=>a.type==="reserve") ?? actions[0]).id;
+  };
+  const actual=solveEndgame(game,{rootPolicy:choose});
+  assert.equal(actual.actions[0].id,evolve);
+  assert.equal(actual.winner,0);
+  assert.equal(solveEndgame(game,{nodes:1,rootPolicy:choose}).winner,null);
+});
+
 test("replay saved outcomes against the official engine and cross-check real mixed endgames by exhaustive search",()=>{
   const data=require("./l6-endgame.json");
   assert.equal(new Set([...data.seeds,...data.mirrorSeeds]).size,128);
