@@ -1,0 +1,67 @@
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const {createHash} = require("node:crypto");
+const sim = require("../game.simulation.cjs");
+const {createRandomLegalScorer} = require("../training/random-legal.cjs");
+
+const modelDir = path.resolve(__dirname, "../training/p4-baseline");
+const models = [2,3].map(n => require(path.join(modelDir, "l" + n + ".json")));
+const [scoreL2, scoreL3] = models.map(m => sim.createValueScorer(m, m.difficulty));
+const masked = input => scoreL3({...input, observation: {...input.observation,
+  players: input.observation.players.filter(p => p.isSelf), history: []}});
+const policies = {L2: scoreL2, L3: scoreL3, L3masked: masked};
+const levels = {L1: 0, random: 1, L2: 1, L3: 2, L3masked: 2};
+
+async function play(players, seed, seat, policy, opponent, timings) {
+  const game = sim.createSimulation(players, seed);
+  const seats = Array.from({length: players}, (_,i) => i === seat ? policy : opponent);
+  const random = seats.map((_,i) => createRandomLegalScorer(seed*65537 + players*32 + (i-seat+players)%players));
+  const outcome = await sim.runSimulation(game, {levels: seats.map(s => levels[s]), maxActions: 600,
+    scorer(input) {
+      const i = input.observation.seat;
+      const p = seats[i];
+      if (p === "random") return random[i](input);
+      const start = performance.now();
+      const scores = policies[p](input);
+      timings[p].push(performance.now()-start);
+      return scores;
+    },
+    onDecision(input, result) {
+      if (input.difficulty > 0 && result.reason !== "scored") throw Error("Unexpected fallback " + result.reason);
+    },
+  });
+  return {seed, seat, winner: outcome.winner ?? null, reason: outcome.reason, actions: game.history.length,
+    ...(outcome.reason === "terminal" ? {} : {tail: game.history.slice(-12).map(e => e.id)})};
+}
+
+async function evaluateMatches(split, firstSeed, seedCount) {
+  const groups = [];
+  const timings = {L2: [], L3: [], L3masked: []};
+  for (const [policy, opponent] of [["L2","L1"],["L2","random"],["L3","L2"],["L3masked","L2"]]) {
+    for (const players of [2,3,4]) {
+      const games = [];
+      for (let seed=firstSeed; seed<firstSeed+seedCount; seed++) {
+        for (let seat=0; seat<players; seat++) games.push(await play(players,seed,seat,policy,opponent,timings));
+      }
+      const completed = games.filter(g => g.reason === "terminal").length;
+      groups.push({policy, opponent, players, games, completed, wins: games.filter(g => g.winner === g.seat).length});
+    }
+  }
+  const latency = {};
+  for (const [policy, ms] of Object.entries(timings)) {
+    ms.sort((a,b) => a-b);
+    latency[policy] = {decisions: ms.length, medianMs: ms[Math.ceil(ms.length/2)-1], p95Ms: ms[Math.ceil(ms.length*0.95)-1]};
+  }
+  const modelHashes = models.map(m => createHash("sha256").update(JSON.stringify(m)).digest("hex"));
+  return {split, firstSeed, seedCount, maxActions: 600,
+    node: process.version, cpu: os.cpus()[0].model, modelHashes, latency, groups};
+}
+
+async function main() {
+  const report = await evaluateMatches("development",30000,4);
+  fs.writeFileSync(path.join(__dirname, "p4-development.json"), JSON.stringify(report,null,2) + "\n");
+  if (report.groups.some(g => g.completed !== g.games.length)) process.exitCode = 1;
+}
+module.exports = {evaluateMatches, models};
+if (require.main === module) main().catch(error => { console.error(error); process.exitCode = 1; });

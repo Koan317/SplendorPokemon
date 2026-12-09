@@ -3,7 +3,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 const context = vm.createContext({ setTimeout, clearTimeout });
-const modules = ["constants", "state", "utils", "data", "market", "init", "rules", "endgame", "engine", "storage", "features", "l1", "decision", "ai"];
+const modules = ["constants", "state", "utils", "data", "market", "init", "rules", "endgame", "engine", "storage", "features", "value-model", "l1", "decision", "ai"];
 for (const name of modules) {
   const file = path.join(__dirname, "game." + name + ".js");
   vm.runInContext(fs.readFileSync(file, "utf8"), context, { filename: file });
@@ -46,6 +46,10 @@ module.exports = {
   makeSavePayload: context.makeSavePayload,
   restoreGameState: context.restoreGameState,
   encodeDecisionInput: context.encodeDecisionInput,
+  valueFeatures: vm.runInContext("VALUE_FEATURES.slice()", context),
+  valueActionRows: context.valueActionRows,
+  valueProbability: context.valueProbability,
+  createValueScorer: context.createValueScorer,
   enumerateActions: context.enumerateActions,
   applyGameAction: context.applyGameAction,
   simulateGameAction: context.simulateGameAction,
