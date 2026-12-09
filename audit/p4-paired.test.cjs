@@ -46,3 +46,21 @@ test("Repeat both continuations from identical snapshots and verify signed win l
   assert.ok(fitAdvantage(positive)[0] > 0);
   assert.ok(fitAdvantage(negative)[0] < 0);
 });
+
+test("Frozen paired model completes and reproduces all-L3 games across table sizes", async () => {
+  const score = sim.createValueScorer(require("../training/p4-paired/l3.json"),2);
+  for (const n of [2,3,4]) {
+    const traces = [];
+    for (let replay=0; replay<2; replay++) {
+      const game = sim.createSimulation(n,32000);
+      const outcome = await sim.runSimulation(game,{levels:Array(n).fill(2),scorer:score,maxActions:600,
+        onDecision(input,decision) {
+          assert.equal(decision.reason,"scored");
+          assert.ok(input.actions.some(a => a.id === decision.action.id));
+        }});
+      assert.equal(outcome.reason,"terminal");
+      traces.push(JSON.stringify(game.history));
+    }
+    assert.equal(traces[0],traces[1]);
+  }
+});

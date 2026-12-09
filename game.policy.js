@@ -1,5 +1,5 @@
 // Browser and simulator inject their own asset loader. Only published levels have a model path.
-const PUBLISHED_MODEL_PATHS = Object.freeze({1: "training/p4-baseline/l2.json"});
+const PUBLISHED_MODEL_PATHS = Object.freeze({1: "training/p4-baseline/l2.json", 2: "training/p4-paired/l3.json"});
 
 function createGameScorer(modelPaths, loadModel) {
   const pending = new Map();

@@ -31,3 +31,17 @@
 运行 `node training/p4-paired-fit.cjs` 复现模型和逐对样本。开发对阵使用 `node audit/p4-development.cjs --paired`，独立验收命令为 `node audit/p4-acceptance.cjs --paired`。[逐对样本](../training/p4-paired/pairs.jsonl) · [权重与特征表](../training/p4-paired/l3.json)
 
 固定该模型后，在 32,000–32,015 轮换座位，576 场开发对阵全部完成。L3 对 L2 胜 27/32、44/48、50/64，屏蔽视野时为 28/32、41/48、50/64，等权平均增益 +1.04 个百分点，评分 P95 为 2.63 ms。开发样本用于判断是否值得启动独立验收。[成对训练后的开发对阵](../audit/p4-paired-development.json)
+
+## 独立验收
+
+以 `c867608` 固定候选和验收程序，使用全新洗牌编号 41,000–41,063。四种对阵共 2,304 局，全部在 600 个动作内结束。各人数下 L2 对 L1、L2 对随机和 L3 对 L2 的胜率均通过 D08 门槛。
+
+| 标准对简单 | L3 胜局 | 屏蔽信息后胜局 | 胜率差 |
+|---|---:|---:|---:|
+| 双人 | 118/128 | 109/128 | +7.03 个百分点 |
+| 三人 | 165/192 | 160/192 | +2.60 个百分点 |
+| 四人 | 208/256 | 205/256 | +1.17 个百分点 |
+
+等权平均收益 +3.60 个百分点，按洗牌编号重采样的 95% 区间为 [+1.48, +5.69]。在另外 192 局、38,757 个已选动作上，L3 对数损失为 0.5390，Brier 分数为 0.1830，均低于均势预测的 0.6206 与 0.2151。校准误差为 0.0184，整批评分 P95 为 2.28 ms。L2 同批复验也通过。[逐局结果、性能及门槛判断](../audit/p4-paired-acceptance.json)
+
+模型已接入游戏和模拟器的“标准”档。运行 `node --test audit/p0-baseline.cjs audit/p2-engine.test.cjs audit/p3-l1.test.cjs audit/p4-model.test.cjs audit/p4-race.test.cjs audit/p4-paired.test.cjs`，40 项通过。运行 `node audit/p2-browser.cjs`，Chrome 中的七步交互、存读档、旧任务取消、L2/L3 模型接管和回合交接均通过。P4 工程与模型质量分别验收通过。
