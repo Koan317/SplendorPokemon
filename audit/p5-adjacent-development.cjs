@@ -1,9 +1,9 @@
 const fs = require("node:fs");
 const path = require("node:path");
-const os = require("node:os");
 const assert = require("node:assert/strict");
 const {createHash} = require("node:crypto");
-const {Worker, isMainThread, workerData, parentPort} = require("node:worker_threads");
+const {isMainThread, workerData, parentPort} = require("node:worker_threads");
+const {runSeedShards} = require("../training/seed-workers.cjs");
 const sim = require("../game.simulation.cjs");
 const {inspectOpenings} = require("./p5-adjacent-openings.cjs");
 const {interval} = require("./seed-interval.cjs");
@@ -67,19 +67,6 @@ function summarize(groups) {
   return bySize;
 }
 
-function runShard(shard) {
-  return new Promise((resolve,reject) => {
-    const worker = new Worker(__filename,{workerData:shard});
-    let groups;
-    worker.on("message",result => { groups = result; });
-    worker.on("error",reject);
-    worker.on("exit",code => {
-      if (code === 0 && groups?.length === shard.length) resolve(groups);
-      else reject(Error("Incomplete adjacent match worker: "+code));
-    });
-  });
-}
-
 async function main() {
   const coverage = inspectOpenings();
   const hashes = weights.map(w => hash(JSON.stringify(w)));
@@ -87,11 +74,7 @@ async function main() {
   assert.deepEqual(hashes.slice(1),require("./p5-outlook-development.json").modelHashes);
   const ruleHash = hash(fs.readFileSync(path.join(__dirname,"../game.l1.js"),"utf8").replace(/\r\n/g,"\n"));
   assert.equal(ruleHash,"8f4f5323fd90eb21bd819817eab5333884e9e2abfec2d9648fe6e0efd0af95af");
-  const workers = Math.min(8,os.availableParallelism());
-  const chunk = Math.ceil(seeds.length/workers);
-  const jobs = [];
-  for (let i=0;i<seeds.length;i+=chunk) jobs.push(runShard(seeds.slice(i,i+chunk)));
-  const groups = (await Promise.all(jobs)).flat();
+  const groups = await runSeedShards(__filename,seeds);
   assert.deepEqual(groups.map(g => g.seed),seeds);
   const summary = summarize(groups);
   const report = {split:"development",maxActions,node:process.version,ruleHash,modelHashes:hashes,
