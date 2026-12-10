@@ -37,7 +37,7 @@ function dispatch(worker,job,onProgress) {
   });
 }
 
-async function runJobs(jobs,workers,signal,{save,log,progress}) {
+async function runJobs(jobs,workers,signal,{save,log,progress},workerFile = __filename) {
   let cursor=0, fatal;
   const active = new Set();
   const stop = () => {for (const worker of active) void worker.terminate();};
@@ -56,7 +56,7 @@ async function runJobs(jobs,workers,signal,{save,log,progress}) {
         for (let attempt=1;attempt<=2;attempt++) {
           if (signal.aborted || fatal) return;
           if (!worker) {
-            worker = new Worker(__filename,{resourceLimits:{maxOldGenerationSizeMb:256}});
+            worker = new Worker(workerFile,{resourceLimits:{maxOldGenerationSizeMb:256}});
             active.add(worker);
           }
           try {
@@ -66,7 +66,7 @@ async function runJobs(jobs,workers,signal,{save,log,progress}) {
           } catch (error) {
             await close();
             if (signal.aborted || fatal) return;
-            log({event:"attempt-failed",job:job.index,attempt,error:error.stack});
+            log({event:"attempt-failed",job:job.index ?? job.job?.index,attempt,error:error.stack});
             if (attempt === 2) throw error;
           }
         }

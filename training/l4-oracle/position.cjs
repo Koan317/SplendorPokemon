@@ -88,4 +88,4 @@ async function evaluate(job,progress) {
   return {job,phase,bins,turn:input.observation.turn,step:input.observation.history.length,
     ids,referenceRanks:ids.map(id => order.indexOf(id)+1),anchor,search,chosen,evalIndices,validation,original};
 }
-module.exports = {evaluate,choose,policies,worldSeed};
+module.exports = {evaluate,choose,policies,worldSeed,sample,finish};
