@@ -3,7 +3,7 @@ const sim = require("../game.simulation.cjs");
 // Binary, perfect-information, two-player outcomes. Only an official terminal position supplies a label.
 const limits = Object.freeze({nodes:12000, depth:16});
 
-function solveEndgame(game, {nodes = limits.nodes, depth = limits.depth, entryPlies = 1, extraRound = false, rootPolicy} = {}) {
+function solveEndgame(game, {nodes = limits.nodes, depth = limits.depth, entryPlies = 1, extraRound = false, rootPolicy, onVisit} = {}) {
   if (game.players.length !== 2) throw new RangeError("Expected a two-player position");
   if (![nodes,depth,entryPlies].every(n=>Number.isSafeInteger(n) && n>=0)) {
     throw new RangeError("Expected nonnegative integer search limits");
@@ -27,8 +27,10 @@ function solveEndgame(game, {nodes = limits.nodes, depth = limits.depth, entryPl
     visited++;
     const child = sim.simulateGameAction(board,id);
     const handedOver = child.currentPlayerIndex!==board.currentPlayerIndex;
-    const next = evaluate(child,remaining-1,turns>0 && handedOver ? turns-1 : turns,
-      turns>0 ? plies : Math.max(0,plies-1));
+    const nextTurns = turns>0 && handedOver ? turns-1 : turns;
+    const nextPlies = turns>0 ? plies : Math.max(0,plies-1);
+    onVisit?.(child,remaining-1,nextTurns,nextPlies);
+    const next = evaluate(child,remaining-1,nextTurns,nextPlies);
     return {winner:next.winner,line:[id,...next.line]};
   }
   function evaluate(board,remaining,turns,plies) {
