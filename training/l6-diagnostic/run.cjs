@@ -54,8 +54,8 @@ async function main() {
   try {await run(opt);} finally {guard.close();}
 }
 
-async function run(opt) {
-  const {tasks,identity}=plan(opt.smoke);
+async function run(opt, protocol={plan,summary,stages:["development","fresh"],summarize:(_,rows)=>summarize(rows),worker:require.resolve("./position.cjs")}) {
+  const {tasks,identity}=protocol.plan(opt.smoke);
   const dir=path.join(opt.out,"handoff"), cache=path.join(opt.out,"checkpoints");
   const file=name=>path.join(dir,name);
   if (!fs.existsSync(file("MANIFEST.json")) && fs.readdirSync(opt.out).length) throw Error("请选择专用空目录。");
@@ -77,7 +77,7 @@ async function run(opt) {
   },10000);
   log({event:"start",workers:opt.workers});
   try {
-    for (const split of ["development","fresh"]) {
+    for (const split of protocol.stages) {
       const todo=[];
       const group=tasks.filter(t=>t.job.split===split);
       for (const t of group) {
@@ -86,11 +86,13 @@ async function run(opt) {
           try {
             const {row,digest}=JSON.parse(fs.readFileSync(f));
             assert.equal(digest,hash(identity.signature+JSON.stringify(row)));
-            assert.deepEqual([row.index,row.seed,row.n,row.seat,row.split],[t.job.index,t.job.seed,t.job.n,t.job.seat,split]);
+            for(const key of ["index","seed","n","seat","split","category"]) {
+              if(t.job[key]!==undefined) assert.equal(row[key],t.job[key]);
+            }
             rows.push(row);continue;
           } catch (e) {fs.renameSync(f,f+".invalid-"+Date.now());log({event:"bad-checkpoint",index:t.job.index,error:e.message});}
         }
-        todo.push(t);
+        todo.push(protocol.prepare ? protocol.prepare(t,rows) : t);
       }
       console.log(`${split}：恢复 ${group.length-todo.length}/${group.length}，使用 ${opt.workers} 个线程`);
       await runJobs(todo.slice(0,opt.maxJobs-done),opt.workers,controller.signal,{
@@ -98,10 +100,10 @@ async function run(opt) {
           assert.equal(row.index,job.index);
           atomic(path.join(cache,job.index+".json"),JSON.stringify({digest:hash(identity.signature+JSON.stringify(row)),row}));
           log({event:"saved",index:row.index});rows.push(row);done++;
-        }},require.resolve("./position.cjs"));
+        }},protocol.worker);
       const collected=rows.filter(r=>r.split===split).sort((a,b)=>a.index-b.index);
       if (collected.length<group.length) {status="paused";reason||="本次位置预算到达";break;}
-      stats[split]=summarize(collected);
+      stats[split]=protocol.summarize(split,collected);
     }
     if(rows.length===tasks.length) status="complete";
   } catch(e) {status="failed";reason=e.message;log({event:status,error:e.stack});}
@@ -111,7 +113,7 @@ async function run(opt) {
   atomic(file("POSITIONS.jsonl.gz"),details);
   write("RESULTS.json",{signature:identity.signature,profile:identity.config.profile,status,reason,
     planned:tasks.length,completed:rows.length,positionsSha256:hash(details),stats});
-  atomic(file("SUMMARY.md"),summary(status,reason,rows,tasks.length,stats,opt.smoke)+"\n");
+  atomic(file("SUMMARY.md"),protocol.summary(status,reason,rows,tasks.length,stats,opt.smoke)+"\n");
   log({event:status,reason,done,seconds:(Date.now()-start)/1000});
   const bundle=path.join(opt.out,"RETURN.tar.gz");
   try {
@@ -124,3 +126,4 @@ async function run(opt) {
   if (status==="failed") throw Error(reason);
 }
 if(require.main===module) main().catch(e=>{console.error(e);process.exitCode=1;});
+module.exports={run};
