@@ -111,6 +111,7 @@ async function run(opt, protocol={plan,summary,stages:["development","fresh"],su
   rows.sort((a,b)=>a.index-b.index);
   const details=gzipSync(rows.map(r=>JSON.stringify(r)+"\n").join(""));
   atomic(file("POSITIONS.jsonl.gz"),details);
+  for (const [name,value] of Object.entries(protocol.artifacts?.(rows,stats) || {})) write(name,value);
   write("RESULTS.json",{signature:identity.signature,profile:identity.config.profile,status,reason,
     planned:tasks.length,completed:rows.length,positionsSha256:hash(details),stats});
   atomic(file("SUMMARY.md"),protocol.summary(status,reason,rows,tasks.length,stats,opt.smoke)+"\n");

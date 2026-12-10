@@ -82,4 +82,4 @@ function summarizeLedger(rows) {
   }
   return Object.fromEntries([...groups].map(([key,records])=>[key,stats(records)]));
 }
-module.exports={ledger,compare,summarizeLedger,categories,mean,top};
+module.exports={ledger,grade,compare,summarizeLedger,categories,mean,top};
