@@ -68,6 +68,7 @@ async function run(opt, protocol={plan,summary,stages:["development","fresh"],su
   const log=e=>fs.appendFileSync(file("RUN.jsonl"),JSON.stringify({time:new Date().toISOString(),...e})+"\n");
   const rows=[], stats={}, controller=new AbortController();
   let status="running",reason="",done=0,worlds=0;
+  let planned=tasks.length;
   const start=Date.now();
   const pause=()=>{reason="手动暂停";controller.abort();};
   process.on("SIGINT",pause);
@@ -104,8 +105,10 @@ async function run(opt, protocol={plan,summary,stages:["development","fresh"],su
       const collected=rows.filter(r=>r.split===split).sort((a,b)=>a.index-b.index);
       if (collected.length<group.length) {status="paused";reason||="本次位置预算到达";break;}
       stats[split]=protocol.summarize(split,collected);
+      const stop=protocol.stopAfter?.(split,stats);
+      if (stop) {reason=stop;planned=rows.length;break;}
     }
-    if(rows.length===tasks.length) status="complete";
+    if(rows.length===planned) status="complete";
   } catch(e) {status="failed";reason=e.message;log({event:status,error:e.stack});}
   finally {clearInterval(timer);process.off("SIGINT",pause);}
   rows.sort((a,b)=>a.index-b.index);
@@ -113,8 +116,8 @@ async function run(opt, protocol={plan,summary,stages:["development","fresh"],su
   atomic(file("POSITIONS.jsonl.gz"),details);
   for (const [name,value] of Object.entries(protocol.artifacts?.(rows,stats) || {})) write(name,value);
   write("RESULTS.json",{signature:identity.signature,profile:identity.config.profile,status,reason,
-    planned:tasks.length,completed:rows.length,positionsSha256:hash(details),stats});
-  atomic(file("SUMMARY.md"),protocol.summary(status,reason,rows,tasks.length,stats,opt.smoke)+"\n");
+    planned,completed:rows.length,positionsSha256:hash(details),stats});
+  atomic(file("SUMMARY.md"),protocol.summary(status,reason,rows,planned,stats,opt.smoke)+"\n");
   log({event:status,reason,done,seconds:(Date.now()-start)/1000});
   const bundle=path.join(opt.out,"RETURN.tar.gz");
   try {
