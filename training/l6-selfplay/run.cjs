@@ -156,16 +156,25 @@ function smokeConfig() {
     patience:2,trainMs:600000,promote:.03,regress:.05,gain:.05};
 }
 
-async function main() {
-  const args = process.argv.slice(2), opt = options(args);
-  if (opt.help) return console.log("node training/l6-selfplay/run.cjs --smoke [--workers N] [--hours H] [--max-jobs N] [--out DIR]");
-  assert.ok(opt.smoke,"该入口目前仅开放工程冒烟。请先确定训练预算与晋级条件。");
-  assert.equal(typeof process.threadCpuUsage,"function","需要支持线程 CPU 计时的 Node.js");
+function settings(args) {
+  const opt = options(args);
+  const cfg = opt.smoke ? smokeConfig() : {
+    profile:"formal",rounds:8,batches:16,batchSize:64,devDeals:32,holdoutDeals:64,
+    patience:2,trainMs:2*3600000,promote:.03,regress:.05,gain:.05
+  };
   opt.workers = Math.min(16,opt.workers);
   if (!args.some(a=>a==="--out" || a.startsWith("--out="))) {
-    opt.out = path.join(root,"offline-results","l6-selfplay-smoke");
+    opt.out = path.join(root,"offline-results",opt.smoke?"l6-selfplay-smoke":"l6-selfplay-v1");
   }
-  await start(opt,smokeConfig());
+  return {opt,cfg};
+}
+
+async function main() {
+  const {opt,cfg} = settings(process.argv.slice(2));
+  if (opt.help) return console.log("node training/l6-selfplay/run.cjs [--smoke] [--workers N] [--hours H] [--max-jobs N] [--out DIR]\n默认正式训练，累计上限 2 小时或 8 轮，连续 2 轮未晋级即停。晋级后另计独立验证时间。--hours 只限制本次运行。");
+  assert.equal(typeof process.threadCpuUsage,"function","需要支持线程 CPU 计时的 Node.js");
+  console.log(cfg.profile,opt.workers+" 线程",opt.out);
+  await start(opt,cfg);
 }
 if (require.main===module) main().catch(e=>{console.error(e);process.exitCode=1;});
-module.exports = {start,smokeConfig};
+module.exports = {start,smokeConfig,settings};

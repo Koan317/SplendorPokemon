@@ -6,8 +6,55 @@ const {initial,digest} = require("../training/l6-routes/learning.cjs");
 const {schedule,createCycle} = require("../training/l6-selfplay/cycle.cjs");
 const {replay,evaluate} = require("../training/l6-selfplay/worker.cjs");
 const {groups,verify} = require("../training/l6-selfplay/archive.cjs");
-const {smokeConfig} = require("../training/l6-selfplay/run.cjs");
+const {smokeConfig,settings} = require("../training/l6-selfplay/run.cjs");
 const {assess} = require("../training/l6-selfplay/report.cjs");
+
+test("manual entry fixes the approved protocol, independent of restart limits",()=>{
+  const {cfg,opt} = settings([]);
+  assert.equal(path.basename(opt.out),"l6-selfplay-v1");
+  assert.ok(opt.workers<=16);
+  assert.equal(opt.hours,Infinity);
+  assert.deepEqual(cfg,{profile:"formal",rounds:8,batches:16,batchSize:64,devDeals:32,
+    holdoutDeals:64,patience:2,trainMs:7200000,promote:.03,regress:.05,gain:.05});
+  assert.deepEqual(settings(["--hours","0.1","--workers","1"]).cfg,cfg);
+  const smoke = settings(["--smoke"]);
+  assert.notEqual(smoke.opt.out,opt.out);
+  const jobs = schedule(cfg), seeds = new Set(jobs.map(j=>j.seed));
+  assert.ok(schedule(smoke.cfg).every(j=>!seeds.has(j.seed)));
+  assert.equal(seeds.size,8512);
+  for (const [kind,count] of [["train",8192],["dev",2048],["holdout",512]]) {
+    assert.equal(jobs.filter(j=>j.kind===kind).length,count);
+  }
+});
+
+test("development requires eight net wins and allows at most three losses per opponent",()=>{
+  const {cfg} = settings([]);
+  const dev = schedule(cfg).filter(j=>j.split==="dev1");
+  function promoted(margins) {
+    const seen = {};
+    return assess(dev.map(j=>{
+      const d = margins[j.opponent], i = seen[j.opponent] ?? 0;
+      seen[j.opponent] = i+1;
+      return {...j,results:Object.fromEntries(j.arms.map(k=>{
+        const won = k===(d>0?"next":"parent") && i<Math.abs(d);
+        return [k,{winner:won?j.seat:1-j.seat,ms:[],cpu:0,moves:[k]}];
+      }))};
+    }),cfg).promote;
+  }
+  assert.ok(promoted({L3:11,L4:-3,L6:0,"R4+":0}));
+  assert.ok(!promoted({L3:10,L4:-3,L6:0,"R4+":0}));
+  assert.ok(!promoted({L3:12,L4:-4,L6:0,"R4+":0}));
+});
+
+test("fixed opponents use the game engine without contributing training decisions",async()=>{
+  const cfg = {...smokeConfig(),profile:"fixture",batchSize:32};
+  const cycle = createCycle(cfg);
+  for (const job of schedule(cfg).filter(j=>[24,27,28,31].includes(j.index))) {
+    const row = await evaluate(cycle.task(job));
+    cycle.validate(row,job);
+    assert.ok(row.traces.length && row.traces.every(t=>t.seat===job.seat));
+  }
+});
 
 test("disjoint streams and paired seats, equal counts in the opponent pool",()=>{
   const cfg = {...smokeConfig(),profile:"fixture",batchSize:32,devDeals:2};
