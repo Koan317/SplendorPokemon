@@ -21,7 +21,13 @@ function readBatch() {
   const models = JSON.parse(read("MODELS.json"));
   for (const [k,v] of Object.entries(cfg)) assert.equal(m.config[k],v);
   for (const [name,digest] of Object.entries(m.sources)) {
-    assert.equal(hash(fs.readFileSync(path.join(root,name))),digest,name);
+    let bytes = fs.readFileSync(path.join(root,name));
+    // The shared driver gained batch 27 options. Check the original bytes
+    // against the pinned batch 26 revision when those modules have changed.
+    if (name.startsWith("training/l6-selfplay/") && hash(bytes)!==digest) {
+      bytes = execFileSync("git",["show","e751080bee9f96d11d629a6a84286be3384a7c32:"+name],{cwd:root});
+    }
+    assert.equal(hash(bytes),digest,name);
   }
   for (const {file,sha256} of Object.values(m.models)) assert.equal(m.sources[file],sha256);
   const rows = gunzipSync(read("POSITIONS.jsonl.gz")).toString().trimEnd().split("\n").map(JSON.parse);
@@ -110,3 +116,4 @@ function audit() {
   console.log({training,dev,moves});
 }
 if (require.main===module) audit();
+module.exports = {readBatch};

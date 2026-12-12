@@ -28,7 +28,8 @@ function replay(job,line) {
 }
 
 async function train(task) {
-  const row = await generate(task);
+  const row = task.job.mix===undefined ? await generate(task) :
+    await require("../l6-exploration/policy.cjs").generate(task);
   const index = new Map();
   for (const t of row.traces) t.legal = Array.from(t.legal,id=>{
     if (!index.has(id)) index.set(id,index.size);
@@ -67,12 +68,17 @@ async function match(job,model,search,replies) {
   return line;
 }
 
-async function assess({job,parent,model}) {
+async function assess({job,parent,model,controls}) {
   const replies = new Map(), zero = initial();
   const spec = {parent:[parent,false],next:[model,false],initial:[zero,false],
     searched:[model,true],initialSearch:[zero,true],frozen:[null,true]};
   const results = {}, cached = new Map();
   for (const name of job.arms) {
+    if (controls && name!=="next" && name!=="searched" && Object.hasOwn(controls,name)) {
+      assert.equal(job.kind,"dev");
+      results[name] = controls[name];
+      continue;
+    }
     const [snapshot,search] = spec[name];
     const key = snapshot ? digest(snapshot)+"/"+search : "frozen";
     if (!cached.has(key)) cached.set(key,await match(job,snapshot,search,replies));

@@ -55,10 +55,11 @@ function assess(rows,limits) {
 const fmt = g=>g?(100*g.mean).toFixed(2)+" ["+(g.ci95?.map(x=>(100*x).toFixed(2)).join(", ")??"样本不足")+"]":"无数据";
 function summary(profile,result) {
   const {status,completed,planned,reason,curve,holdout,trainMs,trainingGames} = result;
-  const lines = ["# 第 26 批 · 双人迭代自博弈","",
+  const lines = [result.exploration?"# 第 27 批 · 探索强度对照":"# 第 26 批 · 双人迭代自博弈","",
     "已保存 "+completed+"/"+planned+" 个任务，状态 "+status+"。"+reason,
     "训练阶段累计用时 "+(trainMs/60000).toFixed(2)+" 分钟，生成 "+trainingGames+" 局。每局核对合法动作和正式赢家。"];
   if (profile==="smoke") return lines.concat("","工程冒烟，不评价模型质量。").join("\n");
+  if (result.exploration) lines.push(...require("../l6-exploration/report.cjs").details(result));
   lines.push("","## 开发曲线","",
     "| 轮次 | 累计生成局 | 累计分钟 | 直推对父代 | 直推对初始 | 同搜索对初始 | 加搜索对冻结 L6 | 晋级 |",
     "|---:|---:|---:|---|---|---|---|---|");

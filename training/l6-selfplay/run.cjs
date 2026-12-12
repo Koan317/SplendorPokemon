@@ -6,7 +6,7 @@ const {runJobs} = require("../l4-oracle/workers.cjs");
 const {plan,createCycle} = require("./cycle.cjs");
 const {groups,json,pack,verify} = require("./archive.cjs");
 
-async function execute(opt,cfg) {
+async function execute(opt,cfg,prepare) {
   const identity = plan(cfg), {config,signature} = identity;
   const dir = path.join(opt.out,"handoff"), cache = path.join(opt.out,"checkpoints");
   const file = name=>path.join(dir,name);
@@ -82,7 +82,7 @@ async function execute(opt,cfg) {
             log({event:"bad-checkpoint",index:job.index,error:e.message});
           }
         }
-        todo.push(cycle.task(job));
+        todo.push(prepare(cycle.task(job)));
       }
       console.log(split+" 已恢复 "+part.length+"/"+jobs.length);
       if (todo.length) {
@@ -146,10 +146,10 @@ async function execute(opt,cfg) {
   console.log("核对完成",verify(opt.out),opt.out);
 }
 
-async function start(opt,cfg) {
+async function start(opt,cfg,prepare=task=>task) {
   fs.mkdirSync(opt.out,{recursive:true});
   const guard = await lock(fs.realpathSync(opt.out));
-  try { await execute(opt,cfg); } finally { guard.close(); }
+  try { await execute(opt,cfg,prepare); } finally { guard.close(); }
 }
 function smokeConfig() {
   return {profile:"smoke",rounds:2,batches:2,batchSize:2,devDeals:1,holdoutDeals:1,
