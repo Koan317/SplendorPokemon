@@ -109,7 +109,12 @@ function verify(out,smoke,batch={schedule,protocol,summary}) {
       assert.equal(group.length,config.jobs.filter(j=>j.split===split).length);
       expected+=group.length;
       stats[split] = p.summarize(split,group);
-      if (p.stopAfter?.(split)) break;
+      // Re-evaluate the same gate as the runner using recomputed statistics.
+      const stop = p.stopAfter?.(split,stats);
+      if (stop) {
+        assert.equal(result.reason,stop);
+        break;
+      }
     }
     assert.equal(rows.length,expected);
     assert.equal(result.planned,expected);

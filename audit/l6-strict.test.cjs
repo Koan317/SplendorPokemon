@@ -2,7 +2,9 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs"), os = require("node:os"), path = require("node:path");
 const {execFileSync} = require("node:child_process");
-const {gunzipSync} = require("node:zlib");
+const {gunzipSync,gzipSync} = require("node:zlib");
+const {hash} = require("../training/l4-oracle/protocol.cjs");
+const {verify:verifyBatch} = require("../training/l6-timing/run.cjs");
 const {strictChoice,fromRecord} = require("../training/l6-timing/game.cjs");
 const {cost} = require("../training/l6-timing/report.cjs");
 const {inspect} = require("../training/l6-strict/worker.cjs");
@@ -60,6 +62,46 @@ test("new shuffles are isolated, development failures stop without consuming val
   assert.deepEqual(verdict(groups),{vsLate:false,vsFrozen:true,comparable:false,vsFixed:false});
   assert.ok(protocol(false).stopAfter("development",{development:{advance:false}}));
   assert.ok(!protocol(false).stopAfter("development",{development:{advance:true}}));
+});
+
+test("formal return verification applies the development gate before requiring later rows",t=>{
+  // Only test the handoff contract. No games or real holdout seeds are needed.
+  const out = fs.mkdtempSync(path.join(os.tmpdir(),"strict-gate-"));
+  t.after(()=>fs.rmSync(out,{force:true,recursive:true}));
+  const dir = path.join(out,"handoff");
+  fs.mkdirSync(dir);
+  const write = (name,data)=>fs.writeFileSync(path.join(dir,name),data);
+  const jobs = [{index:0,split:"development"},{index:1,split:"L4"}];
+  const identity = {config:{profile:"formal",jobs},sources:{},node:process.version,models:{}};
+  const signature = hash(JSON.stringify(identity));
+  write("MANIFEST.json",JSON.stringify({...identity,signature}));
+  write("RUN.jsonl",JSON.stringify({event:"complete"}));
+  const p = protocol(false);
+  const batch = {schedule:()=>jobs,summary:()=>"",protocol:()=>({
+    stages:["development","L4"],stopAfter:p.stopAfter,
+    summarize:(_,group)=>({advance:group[0].advance})
+  })};
+  write("SUMMARY.md","\n");
+  function fixture(advance,includeValidation) {
+    const rows = [{...jobs[0],advance}], stats = {development:{advance}};
+    if (includeValidation) {
+      rows.push({...jobs[1],advance:true});
+      stats.L4={advance:true};
+    }
+    const bytes = gzipSync(rows.map(r=>JSON.stringify(r)).join("\n"));
+    write("POSITIONS.jsonl.gz",bytes);
+    write("RESULTS.json",JSON.stringify({signature,profile:"formal",status:"complete",stats,
+      planned:rows.length,completed:rows.length,positionsSha256:hash(bytes),
+      reason:p.stopAfter("development",stats)??""}));
+  }
+  fixture(false,false);
+  assert.equal(verifyBatch(out,false,batch),"complete");
+  fixture(true,true);
+  assert.equal(verifyBatch(out,false,batch),"complete");
+  fixture(true,false);
+  assert.throws(()=>verifyBatch(out,false,batch),assert.AssertionError);
+  fixture(false,true);
+  assert.throws(()=>verifyBatch(out,false,batch),assert.AssertionError);
 });
 
 test("strict CPU, simulation steps and copies include its frozen lookup",()=>{
