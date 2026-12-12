@@ -10,6 +10,34 @@ const {groups,verify} = require("../training/l6-selfplay/archive.cjs");
 const {evaluate:play} = require("../training/l6-selfplay/worker.cjs");
 const {summary} = require("../training/l6-selfplay/report.cjs");
 const {hash,root} = require("../training/l4-oracle/protocol.cjs");
+const {runJobs} = require("../training/l4-oracle/workers.cjs");
+
+test("exploration workers finish every fixed matchup, including R4+ in both seats",async()=>{
+  const {cfg} = settings(["--smoke"]);
+  const games = schedule(cfg).filter(j=>j.kind==="train");
+  const tasks = ["R4+","R4+","L3","L4","L6"].map((opponent,i)=>({
+    job:{...games[i],opponent,seat:i%2},model:initial(),history:initial()
+  }));
+  const saved = new Set(), failures = [];
+  await runJobs(tasks,2,new AbortController().signal,{
+    progress:()=>{},log:e=>failures.push(e),
+    save(row,{job}) {
+      assert.equal(row.opponent,job.opponent);
+      assert.ok(row.moves.every(id=>typeof id==="string"));
+      assert.ok(row.traces.every(t=>t.seat===job.seat));
+      checkTrace(row);
+      saved.add(row.index);
+    }
+  },require.resolve("../training/l6-selfplay/worker.cjs"));
+  assert.deepEqual(failures,[]);
+  assert.deepEqual(saved,new Set(tasks.map(t=>t.job.index)));
+});
+
+test("the original command starts separately from failed v1 checkpoints",()=>{
+  assert.equal(path.basename(settings([]).opt.out),"l6-exploration-v2");
+  assert.equal(path.basename(settings(["--smoke"]).opt.out),"l6-exploration-smoke-v2");
+  assert.equal(settings(["--out","custom"]).opt.out,path.resolve("custom"));
+});
 
 test("mixture is normalized, keeps first tie, and differentiates the sampled probability",()=>{
   function rows(w) {

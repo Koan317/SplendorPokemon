@@ -40,7 +40,7 @@ async function generate({job,model,history}) {
           first:choice.first,legal:rows.map(r=>r.id)});
       }
     } else if (job.opponent==="history") id = greedy(b,history);
-    else id = job.opponent==="R4+" ? rule(b) : await opponentId(job.opponent,b);
+    else id = await (job.opponent==="R4+" ? rule(b) : opponentId(job.opponent,b));
     sim.applyGameAction(b,id);
     moves.push(id);
   }

@@ -676,4 +676,10 @@ node training/l6-tiebreak/run.cjs
 
 **工程证据。** `node --test audit/l6-exploration.test.cjs audit/l6-selfplay.test.cjs audit/l6-routes.test.cjs` 通过 21/21。覆盖混合概率和梯度差分、零混合与原版逐局走法和梯度一致、开发对照复用、快照独立重启、晋级选择、暂停续跑和归档复算。新冒烟共 11 项，强制测试独立评测流程。只读复核第 26 批原包及 2,560 个检查点。新验收的 64 个种子与第 26 批完整计划及本机 340 份脚本、JSON 和清单的显式十进制数字未发现重合。正式实验未运行。
 
-**手动交接。** 保留 `offline-results/l6-selfplay-v1/RETURN.tar.gz` 及原 Node v26.15.0，在项目根目录执行 `node training/l6-exploration/run.cjs --workers 16`。按第 26 批耗时估算，训练与开发约 2–5 分钟，晋级后独立验证另约 2–6 分钟，实际取决于负载。最多 16 个工作线程，建议预留 10–14 GiB 内存。Ctrl+C 暂停，等待保存后原命令续跑。可调小线程数，或使用 `--hours` 限制单次运行。显示 `核对完成 complete` 后回传 `offline-results/l6-exploration-v1/RETURN.tar.gz`。系统打包失败时压缩同目录下的 `handoff/` 回传。
+**手动交接。** 保留 `offline-results/l6-selfplay-v1/RETURN.tar.gz` 及原 Node v26.15.0，在项目根目录执行 `node training/l6-exploration/run.cjs --workers 16`。按第 26 批耗时估算，训练与开发约 2–5 分钟，晋级后独立验证另约 2–6 分钟，实际取决于负载。最多 16 个工作线程，建议预留 10–14 GiB 内存。Ctrl+C 暂停，等待保存后原命令续跑。可调小线程数，或使用 `--hours` 限制单次运行。显示 `核对完成 complete` 后回传 `offline-results/l6-exploration-v2/RETURN.tar.gz`。系统打包失败时压缩同目录下的 `handoff/` 回传。
+
+### 第 27 批固定对手异步调用修复
+
+首次正式启动在第一批 64 局内中断。任务 28 和 29 均对阵 R4+，这一路径漏等异步结果，规则引擎收到 Promise 后拒绝执行。v1 包状态为 failed，仅保存了 16 局，未完成任何更新，只有初始快照，未进入开发或独立验证。保留 v1 供追溯，原命令默认写入 v2 并从头生成，以免混用代码指纹。
+
+原冒烟只测了新探索对镜像和历史策略的训练。新增工作线程回归用例在修复前复现相同异常，修复后覆盖 R4+ 双座位及 L3、L4 候选、冻结 L6，五局均正常终局，无重试。三组工程测试现为 23/23 通过。静态比对确认 3,072 项计划、模型及实验配置与 v1 完全相同。修复版正式实验尚未运行。

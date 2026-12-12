@@ -13,7 +13,8 @@ const archiveHash = "e599d654737de8aeb4738edeee023527049f5b42e8b5a1abfc88e3cd101
 function settings(args) {
   const {opt,cfg} = base(args);
   if (!args.some(a=>a==="--out" || a.startsWith("--out="))) {
-    opt.out = path.join(root,"offline-results",opt.smoke?"l6-exploration-smoke":"l6-exploration-v1");
+    // Keep incompatible pre-fix checkpoints intact. The paired schedule stays unchanged.
+    opt.out = path.join(root,"offline-results",opt.smoke?"l6-exploration-smoke-v2":"l6-exploration-v2");
   }
   cfg.rounds = 2;
   cfg.exploration = {mix:.8,source:opt.smoke?null:archiveHash,
