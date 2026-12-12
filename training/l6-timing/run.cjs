@@ -74,7 +74,7 @@ function protocol(smoke,workers=0) {
 
 // Read the compressed return directly. A second verification needs neither
 // the checkpoint directory nor any additional simulation.
-function verify(out,smoke) {
+function verify(out,smoke,batch={schedule,protocol,summary}) {
   const archive = path.join(out,"RETURN.tar.gz");
   function read(name) {
     const file = path.join(out,"handoff",name);
@@ -90,7 +90,7 @@ function verify(out,smoke) {
   assert.equal(result.signature,saved.signature);
   assert.equal(config.profile,smoke?"smoke":"formal");
   assert.equal(result.profile,config.profile);
-  assert.deepEqual(config.jobs,schedule(smoke));
+  assert.deepEqual(config.jobs,batch.schedule(smoke));
   assert.equal(result.positionsSha256,hash(bytes));
   const rows = gunzipSync(bytes).toString().trimEnd().split("\n").filter(Boolean).map(JSON.parse);
   const indices = new Set();
@@ -102,38 +102,38 @@ function verify(out,smoke) {
   assert.equal(rows.length,result.completed);
   assert.equal(JSON.parse(read("RUN.jsonl").toString().trimEnd().split("\n").at(-1)).event,result.status);
   if (result.status==="complete") {
-    const p = protocol(smoke), stats = {};
+    const p = batch.protocol(smoke), stats = {};
     let expected = 0;
     for (const split of p.stages) {
       const group = rows.filter(r=>r.split===split);
       assert.equal(group.length,config.jobs.filter(j=>j.split===split).length);
       expected+=group.length;
       stats[split] = p.summarize(split,group);
-      if (p.stopAfter(split)) break;
+      if (p.stopAfter?.(split)) break;
     }
     assert.equal(rows.length,expected);
     assert.equal(result.planned,expected);
     assert.deepEqual(result.stats,stats);
-    assert.equal(text,summary(result.status,result.reason,rows,expected,stats,smoke)+"\n");
+    assert.equal(text,batch.summary(result.status,result.reason,rows,expected,stats,smoke)+"\n");
   }
   return result.status;
 }
 
-async function main() {
+async function launch(name,batch) {
   const args = process.argv.slice(2), opt = options(args);
-  if (opt.help) return console.log("node training/l6-timing/run.cjs [--workers N] [--hours H] [--max-jobs N] [--out DIR] [--smoke]");
+  if (opt.help) return console.log("node training/"+name+"/run.cjs [--workers N] [--hours H] [--max-jobs N] [--out DIR] [--smoke]");
   if (typeof process.threadCpuUsage!=="function") throw Error("此实验需要支持 process.threadCpuUsage 的 Node.js");
   opt.workers = Math.min(16,opt.workers);
   opt.hours = Math.min(5,opt.hours);
   if (!args.some(a=>a==="--out" || a.startsWith("--out="))) {
-    opt.out = path.join(root,"offline-results",opt.smoke?"l6-timing-smoke":"l6-timing-v1");
+    opt.out = path.join(root,"offline-results",name+(opt.smoke?"-smoke":"-v1"));
   }
   fs.mkdirSync(opt.out,{recursive:true});
   const guard = await lock(fs.realpathSync(opt.out));
   try {
-    await run(opt,protocol(opt.smoke,opt.workers));
-    console.log("核对完成",verify(opt.out,opt.smoke));
+    await run(opt,batch.protocol(opt.smoke,opt.workers));
+    console.log("核对完成",verify(opt.out,opt.smoke,batch));
   } finally { guard.close(); }
 }
-if (require.main===module) main().catch(e=>{console.error(e);process.exitCode=1;});
-module.exports = {plan,protocol,schedule,verify};
+if (require.main===module) launch("l6-timing",{schedule,protocol,summary}).catch(e=>{console.error(e);process.exitCode=1;});
+module.exports = {plan,protocol,schedule,verify,launch};

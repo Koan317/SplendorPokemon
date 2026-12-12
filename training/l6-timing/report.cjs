@@ -49,8 +49,8 @@ function cost(rows,arm) {
     ...(arm==="fixed"?{allowance,active,zero,overrun,ratio:allowance?active/allowance:null}:{})};
 }
 
-function panel(rows,selected) {
-  const arms = armsFor(selected), against = selected??"opening";
+function panel(rows,selected,arms=armsFor(selected)) {
+  const against = selected??"opening";
   const costs = Object.fromEntries(arms.map(arm=>[arm,cost(rows,arm)]));
   const vsFrozen = Object.fromEntries(arms.slice(1).map(arm=>[arm,compare(rows,arm,"frozen")]));
   const f = costs.fixed, risk = costs[against];
@@ -59,7 +59,7 @@ function panel(rows,selected) {
   // numbers of available actions can differ after the trajectories fork.
   const comparable = f.ratio!==null && Math.abs(f.ratio-1)<=.05 && totalRatio!==null &&
     Math.abs(totalRatio-1)<=.10 && f.triggered>0 && risk.triggered>0;
-  const early = compare(rows,"opening","late");
+  const early = arms.includes("opening") ? compare(rows,"opening","late") : null;
   const extra = arms.includes("middle") ? [compare(rows,"middle","late"),compare(rows,"opening","middle")] : [];
   return {vsFrozen,early,extra,vsFixed:compare(rows,against,"fixed"),costs,totalRatio,comparable,
     measuredPositions:sum(rows.map(r=>r.records.length)),

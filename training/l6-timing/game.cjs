@@ -63,7 +63,7 @@ function control(b,allowance,rng,visits) {
     visits:d.stats.visits,actions:d.stats.actions,copies:d.stats.copies};
 }
 
-function makeStore(job,progress) {
+function makeStore(job,progress,opponentPolicy) {
   const records = [], ids = new Map(), frozenIds = new Map(), opponent = new Map();
   async function risk(b,moves,counts) {
     const key = JSON.stringify(moves);
@@ -88,7 +88,8 @@ function makeStore(job,progress) {
   }
   async function reply(b,moves) {
     const key = JSON.stringify(moves);
-    if (!opponent.has(key)) opponent.set(key,await opponentId(job.opponent,b));
+    if (!opponent.has(key)) opponent.set(key,opponentPolicy ?
+      await opponentPolicy(b) : await opponentId(job.opponent,b));
     return opponent.get(key);
   }
   return {records,risk,baseline,reply};
@@ -133,9 +134,9 @@ async function play(job,arm,selected,store,smoke) {
   return {winner:winner(b),moves,choices};
 }
 
-async function check(row,smoke) {
+async function check(row,smoke,arms=armsFor(row.selected)) {
   const {seed,seat,selected,records,results} = row;
-  assert.deepEqual(Object.keys(results),armsFor(selected));
+  assert.deepEqual(Object.keys(results),arms);
   const seen = new Set();
   for (const [arm,line] of Object.entries(results)) {
     const b = sim.createSimulation(2,seed), counts = evidence();
@@ -171,11 +172,11 @@ async function check(row,smoke) {
   assert.equal(seen.size,records.length);
 }
 
-async function evaluate({job,selected,smoke},progress=()=>{}) {
-  const start = performance.now(), store = makeStore(job,progress), results = {};
-  for (const arm of armsFor(selected)) results[arm] = await play(job,arm,selected,store,smoke);
+async function evaluate({job,selected,smoke},progress=()=>{},arms=armsFor(selected),opponentPolicy) {
+  const start = performance.now(), store = makeStore(job,progress,opponentPolicy), results = {};
+  for (const arm of arms) results[arm] = await play(job,arm,selected,store,smoke);
   const row = {...job,selected,results,records:store.records};
-  await check(row,smoke);
+  await check(row,smoke,arms);
   return {...row,seconds:(performance.now()-start)/1000};
 }
 
