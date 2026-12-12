@@ -7,16 +7,16 @@ const {arms,opponents,visits} = require("./worker.cjs");
 const {summary,summarize} = require("./report.cjs");
 const assert = require("node:assert/strict");
 
-function schedule(smoke) {
+function schedule(smoke,namespace="l6-late-v1",deals=64) {
   const jobs = [], used = new Set();
   function take(key) {
-    const n = parseInt(hash("l6-late-v1/"+(smoke?"smoke/":"")+key).slice(0,8),16);
+    const n = parseInt(hash(namespace+"/"+(smoke?"smoke/":"")+key).slice(0,8),16);
     assert.ok(n && !used.has(n));
     used.add(n);
     return n;
   }
   for (const [i,opponent] of opponents.entries()) {
-    for (let k=0;k<(smoke?1:64);k++) {
+    for (let k=0;k<(smoke?1:deals);k++) {
       const key = opponent+"/"+k;
       const seed = take("deck/"+key), replySeed = take("reply/"+key);
       for (const seat of smoke?[i%2]:[0,1]) {

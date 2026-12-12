@@ -26,11 +26,11 @@ function cost(rows,arm) {
     triggered+=Number(choices.some(c=>c.method!=="frozen"));
     for (const c of choices) {
       const d = c.method==="risk"?r.records[c.ref]:c;
-      cpu+=d.us;
-      times.push(d.ms);
+      cpu+=d.us+(c.base?.us??0);
+      times.push(d.ms+(c.base?.ms??0));
       if (c.method==="risk") {
-        actions+=sum(d.tables.map(t=>sum(t.lengths)));
-        copies+=d.tables.length*d.ids.length;
+        actions+=sum(d.tables.map(t=>sum(t.lengths)))+(c.base?.actions??0);
+        copies+=d.tables.length*d.ids.length+(c.base?.copies??0);
       } else {
         actions+=c.actions;
         copies+=c.copies;
@@ -38,7 +38,7 @@ function cost(rows,arm) {
       if (c.method==="fixed") {
         allowance+=c.allowance;
         active+=c.us;
-        zero+=Number(r.records[c.ref].us===0);
+        zero+=Number(r.records[c.ref].us+(c.extra??0)===0);
         overrun+=Number(c.us>c.allowance*1.05);
       }
     }
@@ -133,4 +133,4 @@ function summary(status,reason,rows,planned,stats,smoke) {
     "仅研究双人全知策略，不能直接外推多人、公开信息或正式难度。未训练模型，未部署。");
   return lines.join("\n");
 }
-module.exports = {compare,panel,selectCandidate,develop,summary,conclusion};
+module.exports = {compare,cost,panel,selectCandidate,develop,summary,conclusion};

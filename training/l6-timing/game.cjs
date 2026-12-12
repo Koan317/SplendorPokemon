@@ -7,7 +7,7 @@ const {winner} = require("../l6-routes/replan.cjs");
 const {frozen} = require("../l6-mcts/game.cjs");
 const {cpuUs,fixed} = require("../l6-mcts/search.cjs");
 const {evidence,observe,forecast} = require("../l6-continuation/policy.cjs");
-const {replies,select} = require("../l6-robust/policy.cjs");
+const {replies,select,weights} = require("../l6-robust/policy.cjs");
 
 const thresholds = {opening:0,middle:6,late:12};
 const order = ["late","middle","opening"];
@@ -23,6 +23,25 @@ function enter(board,arm,active,smoke=false) {
   const p = board.perTurn;
   if (p.primaryAction || p.evolved || p.returning) return false;
   return sim.rankPlayers(board)[0].trophies >= (smoke?17:thresholds[arm]);
+}
+
+function scheduleFor(arm,selected) {
+  const key = arm==="fixed" ? (selected??"opening") : arm;
+  return key==="strict" ? "late" : key;
+}
+
+// Batch 25 compares the SAME two actions on the SAME three terminal tables.
+// The old risk winner already resolves all ties among superior alternatives.
+function strictChoice(d,seat,baseline) {
+  const w = weights(d.counts);
+  function score(id) {
+    const i = d.ids.indexOf(id);
+    assert.ok(i>=0);
+    return d.tables.reduce((s,t,j)=>s+w[j]*Number(Number(t.winners[i])===seat),0);
+  }
+  const best = score(d.id), old = score(baseline);
+  assert.ok(best>=old);
+  return {id:best>old?d.id:baseline,best,old};
 }
 
 // Store one legal list per position. Keep a digest over all forecast paths,
@@ -97,7 +116,7 @@ function makeStore(job,progress,opponentPolicy) {
 
 async function play(job,arm,selected,store,smoke) {
   const b = sim.createSimulation(2,job.seed), counts = evidence();
-  const schedule = arm==="fixed"?(selected??"opening"):arm, moves = [], choices = [];
+  const schedule = scheduleFor(arm,selected), moves = [], choices = [];
   let active = false;
   while (!b.victoryResolved && moves.length<600) {
     const legal = sim.enumerateActions(b);
@@ -116,11 +135,17 @@ async function play(job,arm,selected,store,smoke) {
         } else {
           const ref = await store.risk(b,moves,counts);
           const d = store.records[ref];
-          if (arm==="fixed") {
+          if (arm==="strict") {
+            const base = store.baseline(b,moves);
+            const pick = strictChoice(d,job.seat,base.id);
+            id = pick.id;
+            choices.push({step,method:"risk",ref,base,...pick});
+          } else if (arm==="fixed") {
             const rng = (job.rng^Math.imul(step+1,0x9e3779b1))>>>0;
-            const flat = control(b,Math.max(1,d.us),rng);
+            const extra = selected==="strict" ? store.baseline(b,moves).us : 0;
+            const flat = control(b,Math.max(1,d.us+extra),rng);
             id = flat.id;
-            choices.push({step,method:"fixed",ref,...flat});
+            choices.push({step,method:"fixed",ref,...flat,...(selected==="strict"?{extra}:{})});
           } else {
             id = d.id;
             choices.push({step,method:"risk",ref,id});
@@ -147,7 +172,7 @@ async function check(row,smoke,arms=armsFor(row.selected)) {
         const legal = Array.from(sim.enumerateActions(b),a=>a.id);
         if (legal.length>1) {
           const c = line.choices[i++];
-          active = enter(b,arm==="fixed"?(selected??"opening"):arm,active,smoke);
+          active = enter(b,scheduleFor(arm,selected),active,smoke);
           assert.deepEqual([c.id,c.step,c.method],[id,step,!active?"frozen":arm==="fixed"?"fixed":"risk"]);
           if (active) {
             const d = records[c.ref];
@@ -156,8 +181,14 @@ async function check(row,smoke,arms=armsFor(row.selected)) {
             assert.deepEqual(d.ids,legal);
             if (!seen.has(c.ref)) assert.equal(fromRecord(d,seat),d.id);
             seen.add(c.ref);
-            if (arm==="fixed") {
-              assert.equal(c.allowance,Math.max(1,d.us));
+            if (arm==="strict") {
+              assert.equal(c.base.id,frozen(b).id);
+              const pick = strictChoice(d,seat,c.base.id);
+              assert.deepEqual([id,c.best,c.old],[pick.id,pick.best,pick.old]);
+            } else if (arm==="fixed") {
+              const extra = selected==="strict" ? c.extra : 0;
+              assert.ok(Number.isInteger(extra) && extra>=0);
+              assert.equal(c.allowance,Math.max(1,d.us+extra));
               assert.equal(c.rng,(row.rng^Math.imul(step+1,0x9e3779b1))>>>0);
               assert.ok(c.visits>0 && c.visits===c.copies && c.actions>=c.visits);
             } else assert.equal(id,d.id);
@@ -186,4 +217,4 @@ if (!isMainThread && require.main===module) parentPort.on("message",async task=>
     parentPort.postMessage({row});
   } catch (e) { parentPort.postMessage({error:e.stack}); }
 });
-module.exports = {enter,order,thresholds,armsFor,measure,control,fromRecord,evaluate,check};
+module.exports = {enter,order,thresholds,armsFor,measure,control,fromRecord,evaluate,check,strictChoice};
