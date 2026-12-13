@@ -8,18 +8,21 @@ const {rule,winner} = require("../l6-routes/replan.cjs");
 const {opponentId} = require("../shallow-rules/worker.cjs");
 const {cpuUs} = require("../l6-mcts/search.cjs");
 const game = require("../l6-experiment/game.cjs");
-const {searchRoot,labelRoot} = require("./branches.cjs");
+const original = require("./branches.cjs");
 
 const search = Object.freeze({width:4,depth:10});
 const learner = (job,b)=>job.opponent==="mirror" || b.currentPlayerIndex===job.seat;
 
-async function train(job,{candidate,history}) {
-  const b = sim.createSimulation(2,job.seed), random = randomSource(job.rng);
-  const moves = [], eligible = [];
-  let root = null, x = null;
+async function play(job,{candidate,history}) {
+  const training = job.kind==="train";
+  const {searchRoot,labelRoot} = job.inputs ? require("../l6-inputs/search.cjs") : original;
+  const b = sim.createSimulation(2,job.seed), random = training ? randomSource(job.rng) : null;
+  const moves = [], eligible = [], ms = [];
+  let root = null, x = null, cpu = 0;
+  const choose = (board,model)=>job.inputs ? searchRoot(board,model).id : game.choose(board,model,search);
   const decide = board=>{
-    if (learner(job,board)) return game.choose(board,candidate,search);
-    if (job.opponent==="history") return game.choose(board,history,search);
+    if (learner(job,board)) return choose(board,candidate);
+    if (job.opponent==="history") return choose(board,history);
     return job.opponent==="R4+" ? rule(board) : opponentId(job.opponent,board);
   };
   const start = cpuUs();
@@ -27,9 +30,13 @@ async function train(job,{candidate,history}) {
     const legal = sim.enumerateActions(b);
     let id = legal[0].id;
     if (legal.length>1 && learner(job,b)) {
+      const t = training ? 0 : performance.now(), before = training ? 0 : cpuUs();
       const current = searchRoot(b,candidate);
       id = current.id;
-      if (current.lines.some(l=>!l.branch.victoryResolved)) {
+      if (!training) {
+        cpu+=cpuUs()-before;
+        ms.push(performance.now()-t);
+      } else if (current.lines.some(l=>!l.branch.victoryResolved)) {
         // Reservoir sampling keeps one eligible root uniformly, independent of play.
         eligible.push(current.step);
         if (random()<1/eligible.length) {
@@ -42,13 +49,29 @@ async function train(job,{candidate,history}) {
     moves.push(id);
   }
   const won = winner(b), end = cpuUs();
+  if (!training) return {moves,winner:won,ms,cpu};
   const sample = root ? {...await labelRoot(root,decide),x} : null;
   return {moves,winner:won,eligible,sample,mainCpuUs:end-start,extraCpuUs:root?cpuUs()-end:0};
 }
 
 async function evaluate({job,models}) {
-  if (job.kind==="train") return {...job,...await train(job,models)};
+  if (job.kind==="train") return {...job,...await play(job,models)};
   const config = {search,maxActions:600};
+  if (job.inputs) {
+    const results = {searched:await play(job,models)};
+    if (job.kind==="dev") results.parentSearch = await play(job,{candidate:models.parent});
+    // The original evaluator handles the direct arms, fixed baselines and
+    // trained 17-input control. Never feed 54 weights to its 17-input search.
+    const arms = job.kind==="dev"?["next","initial"]:["initialSearch","frozen"];
+    const fixed = await game.evaluate({...job,arms},{models,config});
+    Object.assign(results,fixed.results);
+    if (job.kind==="dev") {
+      assert.equal(models.shadow.value.length,sim.threatFeatureNames.length);
+      const old = await game.evaluate({...job,arms:["searched"]},{models:{candidate:models.shadow},config});
+      results.shadow = old.results.searched;
+    }
+    return {...job,results};
+  }
   if (job.kind==="holdout") return game.evaluate(job,{models,config});
   const normal = {...job,arms:job.arms.filter(k=>k!=="shadow")};
   const {results} = await game.evaluate(normal,{models,config});
@@ -78,7 +101,9 @@ function validateSample(b,row,model) {
       assert.deepEqual(z.continuation,[]);
     } else {
       assert.equal(z.moves.length,10);
-      assert.deepEqual(z.x,Array.from(stateFeatures(board,seat)));
+      const leaf = row.inputs ? require("../l6-inputs/features.cjs").features(board,seat) :
+        Array.from(stateFeatures(board,seat));
+      assert.deepEqual(z.x,leaf);
       assert.equal(z.prediction,sim.valueProbability(model.value,z.x));
     }
     for (const id of z.continuation) sim.applyGameAction(board,id);

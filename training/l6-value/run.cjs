@@ -8,20 +8,20 @@ const {createCycle} = require("./cycle.cjs");
 const {validate} = require("./worker.cjs");
 const {manifest,checkSeeds,pack,verify} = require("./archive.cjs");
 
-function settings(args) {
+function settings(args,inputs=false) {
   const full = args.includes("--full"), check = args.includes("--verify");
   const opt = options(args.filter(a=>a!=="--full" && a!=="--verify"));
   if (!opt.help) assert.ok(full!==opt.smoke,"请选择 --full 或 --smoke");
   assert.ok(opt.workers<=24 && (opt.hours===Infinity || opt.hours*3600000<2**31));
   const profile = opt.smoke?"smoke":"formal";
   if (!args.some(a=>a==="--out" || a.startsWith("--out="))) {
-    opt.out = path.join(root,"offline-results","l6-value-"+profile+"-v1");
+    opt.out = path.join(root,"offline-results",(inputs?"l6-inputs-":"l6-value-")+profile+"-v1");
   }
-  return {...opt,profile,check};
+  return {...opt,profile,check,inputs};
 }
 
 async function execute(opt,signal) {
-  const {out,profile} = opt, current = manifest(profile);
+  const {out,profile} = opt, current = manifest(profile,opt.inputs);
   const checks = checkSeeds(current.spec.config);
   fs.mkdirSync(out,{recursive:true});
   const guard = await lock(fs.realpathSync(out));
@@ -99,13 +99,14 @@ async function execute(opt,signal) {
   } finally { guard.close(); }
 }
 
-async function main(args) {
-  const opt = settings(args);
-  if (opt.help) return console.log("node training/l6-value/run.cjs (--smoke | --full) [--verify] [--workers N]"+
+async function main(args,inputs=false) {
+  const opt = settings(args,inputs);
+  const entry = inputs?"l6-inputs":"l6-value";
+  if (opt.help) return console.log("node training/"+entry+"/run.cjs (--smoke | --full) [--verify] [--workers N]"+
     " [--max-jobs N] [--hours H] [--out DIR]\n最多四轮。Ctrl+C 暂停，原命令恢复。");
   const tar = path.join(opt.out,"RETURN.tar.gz");
   if (opt.check) {
-    const r = verify(tar,opt.profile);
+    const r = verify(tar,opt.profile,inputs);
     return console.log("已核验",r.status,r.completed,r.quality,tar);
   }
   console.log(opt.profile,opt.workers+" 线程",opt.out);
@@ -116,7 +117,7 @@ async function main(args) {
   try {
     const r = await execute(opt,controller.signal);
     console.log("正在回放归档，复核更新与晋级。");
-    assert.deepEqual(verify(tar,opt.profile),r);
+    assert.deepEqual(verify(tar,opt.profile,inputs),r);
     console.log("已核验",r.status,r.completed,r.quality,tar);
   } finally {
     clearTimeout(timer);
@@ -124,4 +125,4 @@ async function main(args) {
   }
 }
 if (require.main===module) main(process.argv.slice(2)).catch(e=>{console.error(e);process.exitCode=1;});
-module.exports = {settings,execute};
+module.exports = {settings,execute,main};
