@@ -83,7 +83,7 @@ async function browserScenario(fixture, expected, modelCases) {
     verify(Array.from(selector.options, o => o.value).join(",") === "-1,0,1,2,3", "four AI levels plus off");
     verify(selector.value === "3" && state.players[1].aiLevel === 3 && makeSavePayload().players[1].aiLevel === 3, "legacy L5 to L4");
     await waitFor(() => state.turn === 2 && state.currentPlayerIndex === 0, "AI handoff");
-    verify(lastAiDecision.reason === "scored", "heuristic adapter");
+    verify(lastAiDecision.reason === "scored", "migrated L4 model");
 
     // Recreate P0-04 with normal market sizes, a full reserve and real cards.
     await newGame(2);
@@ -136,12 +136,14 @@ async function main() {
   const html = fs.readFileSync(path.join(root,"index.html"),"utf8");
   const modelCases = [];
   for (const [level, file] of Object.entries(sim.publishedModelPaths)) {
-    const board = sim.createSimulation(2,30000);
+    const board = sim.createSimulation(level==="3" ? 4 : 2,30000);
     board.players[0].aiLevel = Number(level);
     board.players[1].aiLevel = -1;
     const {input} = sim.prepareDecision(board,Number(level));
-    const policy = sim.createValueScorer(require(path.join(root,file)),Number(level));
+    const policy = level==="3" ? require("../training/l4-acceptance/game.cjs").l4 :
+      sim.createValueScorer(require(path.join(root,file)),Number(level));
     const decision = await sim.scoreDecision(input,policy);
+    assert.equal(decision.reason,"scored");
     modelCases.push({board, actionId: decision.action.id});
   }
   const script = snapshot.toString() + "\n(" + browserScenario.toString() + ")(" + fixture + "," +
@@ -149,7 +151,9 @@ async function main() {
   const page = html.replace("</body>", '<script src="/probe.js"></script></body>');
   const assets = new Set([...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]));
   for (const file of ["cards.json","trainers.json","styles.css"]) assets.add(file);
-  for (const file of Object.values(sim.publishedModelPaths)) assets.add(file);
+  for (const paths of Object.values(sim.publishedModelPaths)) {
+    for (const file of typeof paths==="string" ? [paths] : Object.values(paths)) assets.add(file);
+  }
   const server = http.createServer((req,res) => {
     const file = decodeURIComponent(new URL(req.url,"http://localhost").pathname.slice(1));
     if (file === "index.html") { res.setHeader("Content-Type","text/html; charset=utf-8"); res.end(page); }

@@ -149,14 +149,15 @@
     <div id="aiInfoModal" class="modal hidden">
         <div class="modal-content ai-info-modal">
             <h2>AI说明</h2>
-            <p>入门按固定顺序选择合法动作。简单和标准使用离线训练的模型，标准还会根据对手的公开局面调整选择。进阶是最高难度，当前使用启发式评分。</p>
+            <p>入门按固定顺序选择合法动作。简单、标准和进阶使用离线训练的模型。进阶是最高难度，只有在多个动作的自身估计胜率并列最高时，才会考虑干扰对手。</p>
             <div class="ai-info-table-wrapper">
                 <table class="ai-info-table">
                     <thead><tr><th>难度</th><th>可用信息</th></tr></thead>
                     <tbody>
                         <tr><td>入门</td><td>自己的牌和当前可操作目标</td></tr>
                         <tr><td>简单</td><td>自己的牌和全部市场</td></tr>
-                        <tr><td>标准、进阶</td><td>另可参考对手公开手牌、保留牌面和公开行动记录。未翻牌的真实顺序始终保密。</td></tr>
+                        <tr><td>标准</td><td>另可参考对手公开手牌、保留牌面和公开行动记录。</td></tr>
+                        <tr><td>进阶</td><td>还会根据公开信息推断可能的补牌。未翻牌的真实顺序始终保密。</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -190,6 +191,11 @@
     <script src="game.value-model.js"></script>
     <script src="game.race-value.js"></script>
     <script src="game.paired-value.js"></script>
+    <script src="game.interference.js"></script>
+    <script src="game.own-value.js"></script>
+    <script src="game.own-paired.js"></script>
+    <script src="game.own-capacity.js"></script>
+    <script src="training/l4-acceptance/candidate.js"></script>
     <script src="game.policy.js"></script>
     <script src="game.ai-turn.js"></script>
     <script src="game.events.js"></script>

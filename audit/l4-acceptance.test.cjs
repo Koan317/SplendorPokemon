@@ -11,11 +11,12 @@ const {schedule,adjacentSchedule,checkSeeds,report,summary} = require("../traini
 test("published L3, paired L4 and four-seat network remain distinct and hidden-order invariant",async()=>{
   const paired = sim.createOwnPairScorer(models.pair,models.base);
   const four = sim.createCapacityScorer(models.capacity.network,models.base,models.pair,Infinity);
-  assert.equal(sim.publishedModelPaths[3],undefined);
+  const published = sim.createGameScorer(sim.publishedModelPaths,file=>require("../"+file));
   for (const n of [2,3,4]) {
     const b = sim.createSimulation(n,817258);
     const before = JSON.stringify(b), {input} = sim.prepareDecision(b,3);
     const own = l4(input,{interference:false}), scores = l4(input);
+    assert.equal(JSON.stringify(await published(input)),JSON.stringify(scores));
     assert.deepEqual(own,(n===4?four:paired)(input));
     assert.deepEqual(Array.from(scores,r=>r.id),Array.from(input.actions,a=>a.id));
     assert.ok(scores.every(s=>Number.isFinite(s.value)));
@@ -27,6 +28,39 @@ test("published L3, paired L4 and four-seat network remain distinct and hidden-o
     assert.throws(()=>l4(sim.prepareDecision(b,2).input),/L4/);
   }
   assert.throws(()=>createL4Candidate(sim,{...models,threat:{...models.threat,weights:[]}},cards));
+});
+
+test("runtime L4 matches the frozen policy through complete games at every table size", async()=>{
+  for (const n of [2,3,4]) {
+    const board = sim.createSimulation(n,817258);
+    const levels = Array(n).fill(2);
+    levels[n-1] = 3;
+    let checks = 0;
+    const result = await sim.runSimulation(board,{levels,maxActions:600,onDecision(input,decision) {
+      assert.equal(decision.reason,"scored");
+      if (input.difficulty!==3) return;
+      const expected = l4(input).reduce((a,b)=>a.value>=b.value?a:b);
+      assert.equal(decision.action.id,expected.id);
+      checks++;
+    }});
+    assert.equal(result.reason,"terminal");
+    assert.ok(checks>0);
+  }
+});
+
+test("invalid L4 assets fall back legally, then retry and cache the shared policy",async()=>{
+  const {input} = sim.prepareDecision(sim.createSimulation(4,817258),3);
+  let attempts = 0;
+  const published = sim.createGameScorer(sim.publishedModelPaths,file=>{
+    if (file===sim.publishedModelPaths[3].threat && ++attempts===1) return {...models.threat,weights:[]};
+    return require("../"+file);
+  });
+  const fallback = await sim.decideGameAction(input,published);
+  assert.equal(fallback.reason,"policy-error");
+  assert.equal(fallback.action.id,input.actions[0].id);
+  const scores = await Promise.all([published(input),published(input)]);
+  assert.equal(attempts,2);
+  for (const s of scores) assert.equal(JSON.stringify(s),JSON.stringify(l4(input)));
 });
 
 test("unknown pool excludes stacked, reserved, visible and previously revealed cards even on partial history",()=>{
