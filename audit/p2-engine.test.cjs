@@ -77,7 +77,7 @@ test("P0-10 | end opens a return phase; exact legal vectors conserve each color"
   assert.equal(g.perTurn.returning, true);
 });
 
-test("T02 | five views, unknown slots, public history and frozen policy inputs", () => {
+test("T02 | four views, unknown slots, public history and frozen policy inputs", () => {
   const g = fresh();
   sim.applyGameAction(g, "take2:0");
   sim.applyGameAction(g, "end");
@@ -85,7 +85,7 @@ test("T02 | five views, unknown slots, public history and frozen policy inputs",
   Object.assign(hidden, plain(g));
   hidden.decks.lv1.reverse();
   hidden.decks.legend.reverse();
-  for (let d=0; d<5; d++) {
+  for (let d=0; d<4; d++) {
     const input = sim.prepareDecision(g,d).input;
     assert.equal(JSON.stringify(input), JSON.stringify(sim.prepareDecision(hidden,d).input));
     const o = input.observation;
@@ -149,7 +149,7 @@ test("T05/T06 | fixed seed replay, independent state copies and round-balanced v
 test("P2 browser policy adapter | intermediate scores cover every action at own visibility", async () => {
   for (const n of [2,3,4]) {
     const g = sim.createSimulation(n,317);
-    for (let d=1; d<5; d++) {
+    for (let d=1; d<4; d++) {
       const {input} = sim.prepareDecision(g,d);
       const scores = sim.scoreLegacyActions(input);
       assert.equal(scores.length, input.actions.length);
@@ -223,6 +223,19 @@ test("seeded 2/3/4-player automatic games | shared scorer, legal replay, unique 
     assert.equal(JSON.stringify(replay),JSON.stringify(g));
     assert.deepEqual(ids(replay),[]);
   }
+});
+
+test("storage | migrate only legacy L5 seats to L4 and reject new L5 decisions", () => {
+  const saved = sim.makeSavePayload(fresh());
+  for (const level of [-1,0,1,2,3,4]) {
+    saved.players[1].aiLevel = level;
+    const restored = sim.restoreGameState(saved);
+    const expected = level === 4 ? 3 : level;
+    assert.equal(restored.players[1].aiLevel,expected);
+    assert.equal(sim.makeSavePayload(restored).players[1].aiLevel,expected);
+    assert.equal(saved.players[1].aiLevel,level);
+  }
+  assert.throws(() => sim.prepareDecision(fresh(),4), /Invalid difficulty/);
 });
 
 test("storage | detached save/load snapshots and missing-history mask", () => {

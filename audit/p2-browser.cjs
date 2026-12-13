@@ -79,6 +79,9 @@ async function browserScenario(fixture, expected, modelCases) {
     verify(state.revision === 0 && state.currentPlayerIndex === 0, "old scheduled action");
     applySavePayload(old);
     verify(state.historyComplete === false, "legacy history mask");
+    const selector = document.querySelector(".ai-select");
+    verify(Array.from(selector.options, o => o.value).join(",") === "-1,0,1,2,3", "four AI levels plus off");
+    verify(selector.value === "3" && state.players[1].aiLevel === 3 && makeSavePayload().players[1].aiLevel === 3, "legacy L5 to L4");
     await waitFor(() => state.turn === 2 && state.currentPlayerIndex === 0, "AI handoff");
     verify(lastAiDecision.reason === "scored", "heuristic adapter");
 
@@ -165,7 +168,7 @@ async function main() {
       "--disable-background-networking","--no-first-run","--user-data-dir="+profile,"--virtual-time-budget=30000",
       "--dump-dom","http://127.0.0.1:"+server.address().port+"/index.html"], { timeout:60000, maxBuffer:4e6 });
     assert.equal(stdout.match(/<body[^>]*data-p2="([^"]*)"/)?.[1], "PASS");
-    console.log("PASS | Chrome: seven UI transitions, save/restore, stale AI, L5 handoff, P0-04 and " +
+    console.log("PASS | Chrome: seven UI transitions, save/restore, stale AI, legacy L5 to L4 handoff, P0-04 and " +
       modelCases.length + " published model handoff(s).");
   } finally {
     server.close();

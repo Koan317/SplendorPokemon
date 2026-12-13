@@ -46,18 +46,6 @@ const AI_PROFILES = [
       preferCaptureOverReserve: true,
     },
   },
-  {
-    label: "大师",
-    planningDepth: 4,
-    strategyConstraints: {
-      canBlockOpponent: true,
-      canPreemptiveReserve: true,
-      canSpendMasterBallAggressively: true,
-      mustKeepReserveSlot: false,
-      allowedSacrificeLevel: 3,
-      preferCaptureOverReserve: true,
-    },
-  },
 ];
 
 function getAiProfile(level){

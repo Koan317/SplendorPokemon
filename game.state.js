@@ -61,7 +61,9 @@ function ensurePerTurnDefaults(){
 
 function getPlayerAiLevel(player, index){
   if (!player) return DISABLED_AI_LEVEL;
-  if (typeof player.aiLevel === "number") return player.aiLevel;
+  // 旧存档的“大师”使用从零开始的编号 4，迁移为“进阶”。
+  if (player.aiLevel === 4) return MAX_AI_LEVEL;
+  if (Number.isInteger(player.aiLevel) && player.aiLevel >= DISABLED_AI_LEVEL && player.aiLevel <= MAX_AI_LEVEL) return player.aiLevel;
   return index === 0 ? DISABLED_AI_LEVEL : DEFAULT_AI_LEVEL;
 }
 

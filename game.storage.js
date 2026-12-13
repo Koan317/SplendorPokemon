@@ -35,10 +35,10 @@ function makeSavePayload(game = state){
     market: game.market,
     decks: game.decks,
 
-    players: game.players.map(p => ({
+    players: game.players.map((p, i) => ({
       name: p.name,
       isStarter: p.isStarter,
-      aiLevel: p.aiLevel,
+      aiLevel: getPlayerAiLevel(p, i),
       hand: p.hand,
       reserved: p.reserved,
       tokens: p.tokens
@@ -89,7 +89,7 @@ function restoreGameState(payload){
   restored.players = payload.players.map((p, i) => ({
     id: `P${i}`,
     name: typeof p.name === "string" ? p.name : (i===0 ? "玩家" : `机器人${i}`),
-    aiLevel: typeof p.aiLevel === "number" ? p.aiLevel : (i===0 ? DISABLED_AI_LEVEL : DEFAULT_AI_LEVEL),
+    aiLevel: getPlayerAiLevel(p, i),
     isStarter: !!p.isStarter,
     hand: Array.isArray(p.hand) ? p.hand : [],
     reserved: Array.isArray(p.reserved) ? p.reserved : [],

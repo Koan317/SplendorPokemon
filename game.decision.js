@@ -8,7 +8,7 @@ function freezeDecisionValue(value) {
 }
 
 function prepareDecision(game, difficulty) {
-  if (!Number.isInteger(difficulty) || difficulty < 0 || difficulty > 4) throw new RangeError("Invalid difficulty");
+  if (!Number.isInteger(difficulty) || difficulty < 0 || difficulty > MAX_AI_LEVEL) throw new RangeError("Invalid difficulty");
   const actions = enumerateActions(game);
   const seat = game.currentPlayerIndex;
   const players = game.players.flatMap((p, index) => {

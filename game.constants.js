@@ -35,6 +35,6 @@ const AI_LEVEL_OPTIONS = [
   { value: 1, label: "简单" },
   { value: 2, label: "标准" },
   { value: 3, label: "进阶" },
-  { value: 4, label: "大师" },
 ];
+const MAX_AI_LEVEL = AI_LEVEL_OPTIONS[AI_LEVEL_OPTIONS.length - 1].value;
 const AI_DELAY_MS = 320;
