@@ -51,13 +51,14 @@ function riskGate(config) {
 
 // Check prior seed lists and offline manifests without reading past outcomes
 // into the scoring policy. Ignore only this same schedule on resume.
-function checkSeeds(config) {
+function checkSeeds(config, additional = []) {
   const seeds = new Set(Object.values(config.seeds).flat());
   function visit(v) {
     if (Number.isSafeInteger(v)) assert.ok(!seeds.has(v>>>0),"Reused shuffle "+v);
     else if (v && typeof v==="object") for (const child of Object.values(v)) visit(child);
   }
   const otherIsSmoke = config.profile==="formal";
+  visit(additional);
   visit(schedule(otherIsSmoke).config.seeds);
   if (config.reference) {
     visit(schedule(!otherIsSmoke).config.seeds);
@@ -115,10 +116,17 @@ function report({jobs,config},rows) {
   result.refillDecisions = rows.reduce((sum,r)=>sum+r.on.refillDecisions,0);
   if (config.profile==="smoke") return result;
   if (stopped) return {...result,quality:"FAIL",reason:"干扰未通过，跳过相邻实力复验"};
+  result.adjacent = adjacentResults(config,rows.filter(r=>!r.off));
+  result.quality = Object.values(result.adjacent).every(v=>v.passed) && gate.passed?"PASS":"FAIL";
+  return result;
+}
+
+function adjacentResults(config,rows) {
   const mean = values=>values.reduce((a,b)=>a+b,0)/values.length;
-  const adjacent = result.adjacent = {};
+  const adjacent = {};
   for (const n of [2,3,4]) {
-    const group = rows.filter(r=>!r.off && r.job.n===n);
+    const group = rows.filter(r=>r.job.n===n);
+    assert.equal(group.length,n*config.seeds.adjacent.length);
     const wins = line=>Number(line.on.winner===line.job.seat);
     const counts = config.seeds.adjacent.map(seed=>group.filter(r=>r.job.seed===seed)
       .reduce((sum,r)=>sum+wins(r),0));
@@ -127,8 +135,7 @@ function report({jobs,config},rows) {
       bySeat:Array.from({length:n},(_,i)=>mean(group.filter(r=>r.job.seat===i).map(wins))),
       passed:rate>=config.floor[n] && ci95[0]>1/n};
   }
-  result.quality = Object.values(adjacent).every(v=>v.passed) && gate.passed?"PASS":"FAIL";
-  return result;
+  return adjacent;
 }
 
 function intervention(config,pairs) {
@@ -172,4 +179,4 @@ function summary(r) {
   lines.push("","仅验收离线候选，不自动部署。","");
   return lines.join("\n");
 }
-module.exports = {schedule,adjacentSchedule,checkSeeds,report,summary};
+module.exports = {schedule,adjacentSchedule,adjacentResults,checkSeeds,report,summary};
