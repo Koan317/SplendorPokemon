@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const {compare} = require("../l6-selfplay/report.cjs");
 const {update,digest} = require("../l6-routes/learning.cjs");
 const {thresholds} = require("./plan.cjs");
+const attribution = require("../l6-attribution/report.cjs");
 
 function costs(lines) {
   const ms = lines.flatMap(l=>l.ms).sort((a,b)=>a-b);
@@ -27,6 +28,11 @@ function report({jobs,config,models},rows) {
     return {...result,costs:costs(rows),candidate,sha256:digest(candidate)};
   }
   result.costs = Object.fromEntries(jobs[0].arms.map(k=>[k,costs(rows.map(r=>r.results[k]))]));
+  if (kind==="attribution") {
+    result.timingSource = {base:"batch26",both:"batch27",rank:"current",leaf:"current"};
+    if (profile==="formal") result.rounds = attribution.analyze(rows);
+    return result;
+  }
   const dev = kind==="dev", formal = profile==="formal";
   function contrast(a,b) {
     const byOpponent = {};
@@ -64,6 +70,10 @@ function summary(r) {
   const lines = ["# P5 离线 L6 · "+r.kind,"",r.profile+" · "+r.status+" · "+r.completed+"/"+r.planned,
     "独立质量验收 "+r.quality];
   if (r.profile==="smoke") lines.push("仅工程冒烟。");
+  if (r.kind==="attribution") {
+    if (r.status==="complete") lines.push(attribution.describe(r));
+    return lines.join("\n")+"\n";
+  }
   if (r.sha256) lines.push("更新后快照 "+r.sha256);
   const pct = n=>(100*n).toFixed(2);
   for (const [name,t] of Object.entries(r.tracks??{})) {

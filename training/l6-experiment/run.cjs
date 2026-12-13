@@ -7,7 +7,7 @@ const {plan} = require("./plan.cjs");
 const {validate} = require("./game.cjs");
 const {identity,pack,verify,fingerprint} = require("./archive.cjs");
 
-async function run(options,models,{out,workers=1,maxJobs=Infinity,signal=new AbortController().signal}) {
+async function run(options,models,{out,workers=1,maxJobs=Infinity,signal=new AbortController().signal,controls,progress}) {
   assert.ok(Number.isSafeInteger(workers) && workers>0);
   assert.ok(maxJobs===Infinity || (Number.isSafeInteger(maxJobs) && maxJobs>0));
   const stage = plan(options,models);
@@ -47,9 +47,14 @@ async function run(options,models,{out,workers=1,maxJobs=Infinity,signal=new Abo
       commitError:current.commitError,environment:current.environment});
     try {
       await runJobs(tasks,workers,signal,{log,progress:()=>{},save(row,{job}) {
+        if (job.kind==="attribution") {
+          const {base,both} = controls[job.index];
+          Object.assign(row.results,{base,both});
+        }
         validate(row,job,stage);
         atomic(checkpoint(job),JSON.stringify({signature,sha256:fingerprint(row),row}));
         rows.push(row);
+        progress?.(rows.length);
       }},require.resolve("./game.cjs"));
       rows.sort((a,b)=>a.index-b.index);
       return pack(out,manifest,stage,rows,log);

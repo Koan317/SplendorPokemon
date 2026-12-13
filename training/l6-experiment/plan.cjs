@@ -13,7 +13,7 @@ const arms = {
 function plan(options, snapshots) {
   const {profile,kind,excludedSeeds,search} = options;
   assert.ok(["smoke","formal"].includes(profile));
-  assert.ok(["train","dev","holdout"].includes(kind));
+  assert.ok(["train","dev","holdout","attribution"].includes(kind));
   assert.ok(Array.isArray(excludedSeeds),"Supply the reserved and previously used shuffle seeds");
   const valid = n=>Number.isSafeInteger(n) && n>=0 && n<=0xffffffff;
   assert.ok(excludedSeeds.every(valid));
@@ -31,8 +31,28 @@ function plan(options, snapshots) {
     }
     models[name] = structuredClone(m);
   }
-  if (kind!=="holdout") take("parent");
-  if (kind==="train") {
+  if (kind==="train" || kind==="dev") take("parent");
+  if (kind==="attribution") {
+    assert.deepEqual(search,{width:4,depth:10});
+    const smoke = profile==="smoke";
+    assert.equal(options.panels.length,smoke?1:2);
+    for (const [i,panel] of options.panels.entries()) {
+      const round = i+1, key = "round"+round;
+      take(key);
+      assert.equal(digest(models[key]),panel.candidate);
+      assert.equal(panel.seeds.length,smoke?1:32);
+      for (const seed of panel.seeds) {
+        reserve(seed);
+        for (const opponent of smoke?["L3"]:opponents) for (const seat of [0,1]) {
+          const index = jobs.length, ref = options.references[index];
+          assert.deepEqual([ref.round,ref.seed,ref.opponent,ref.seat],[round,seed,opponent,seat]);
+          jobs.push({index,kind,round,seed,opponent,seat,sourceIndex:ref.sourceIndex,
+            controlHash:ref.controlHash,arms:["rank","leaf","base","both"]});
+        }
+      }
+    }
+    assert.equal(options.references.length,jobs.length);
+  } else if (kind==="train") {
     const {mix,games} = options;
     assert.ok(mix>=0 && mix<1 && Number.isFinite(mix));
     assert.ok(Array.isArray(games) && games.length);
@@ -67,7 +87,7 @@ function plan(options, snapshots) {
     }
   }
   const config = {...structuredClone(options),version:1,players:2,maxActions:600,
-    thresholds,bootstrap:{unit:"shuffle",samples:5000,rng:317},
+    thresholds:kind==="attribution"?null:thresholds,bootstrap:{unit:"shuffle",samples:5000,rng:317},
     frozen:{width:limits.width,depth:limits.frozen},continuation:"L3"};
   return {config,models,jobs};
 }

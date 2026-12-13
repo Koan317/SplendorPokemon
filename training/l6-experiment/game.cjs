@@ -75,7 +75,14 @@ async function evaluate(job,plan) {
     searched:[candidate,config.search],parentSearch:[parent,config.search],
     initialSearch:[initial,config.search]};
   const results = {};
-  for (const key of job.arms) {
+  const diagnostic = job.kind==="attribution";
+  if (diagnostic) {
+    const next = models["round"+job.round];
+    specs.rank = [{policy:next.policy,value:initial.value},config.search];
+    specs.leaf = [{policy:initial.policy,value:next.value},config.search];
+  }
+  // The coordinator attaches the two archived outcomes only after play.
+  for (const key of diagnostic?["rank","leaf"]:job.arms) {
     const actor = key==="frozen" ? b=>opponentId("L6",b) : b=>choose(b,...specs[key]);
     results[key] = await play(job,config.maxActions,actor);
   }
@@ -84,6 +91,10 @@ async function evaluate(job,plan) {
 
 function validate(row,job,{models}) {
   for (const [k,v] of Object.entries(job)) assert.deepEqual(row[k],v);
+  if (job.kind==="attribution") {
+    const {base,both} = row.results;
+    assert.equal(digest({base,both}),job.controlHash,"Archived controls mismatch");
+  }
   if (job.kind==="train") {
     assert.equal(row.parent,digest(models.parent));
     checkTrace(row);
