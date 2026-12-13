@@ -1,6 +1,6 @@
 # AI 重构技术方案
 
-**2026-12-14 · 剩余工作阶段 1 已完成，下一步为阶段 2 的 L4 开发与验收（P5）。** [当前交接](AI_HANDOFF.md) · [历史研究归档](archive/AI_P5_RESEARCH.md)
+**2026-12-14 · 当前为阶段 2 的 L4 开发与验收（P5）。** [离线验收与回传](AI_P5_L4_ACCEPTANCE.md) · [当前交接](AI_HANDOFF.md) · [历史研究归档](archive/AI_P5_RESEARCH.md)
 
 目标是交付五档正式 AI，难度递进合理、功能完整、运行稳定，代码和文档整洁。P0–P4 的既有成果继续使用。第 10 节规定剩余工作顺序，第 11 节规定当前验收标准。旧实验保留原裁定。
 
@@ -284,7 +284,7 @@ return GuardedInterferenceScores(V, P)
 
 P2 已统一浏览器与无界面规则入口，见 [P2 工程验收记录](AI_P2_ENGINE.md)。P3 已完成 L1 规则分支及 2–4 人完整对局验证，见 [P3 验收记录](AI_P3_BASELINE.md)。P4 已完成 L2/L3 的工程验证和独立质量验收，见 [P4 基线](AI_P4_BASELINE.md)及 [L3 成对续局复验](AI_P4_L3_RETRAIN.md)。L4 首次独立验收未通过。[P5 干扰对照及裁定](AI_P5_INTERFERENCE.md)
 
-[P5 历次实验与证据索引](archive/AI_P5_RESEARCH.md)已归档。阶段 2 优先核对[已有自身估值与成对排序](AI_P5_OWN_PAIRS.md)、[四人桌候选](AI_P5_CAPACITY.md)、[公开信息推断](AI_P5_L6_TRANSFER.md)和[干扰改选复盘](AI_P5_REPLAY.md)。这些候选仅有离线证据，尚未通过新标准的正式验收。
+[P5 历次实验与证据索引](archive/AI_P5_RESEARCH.md)已归档。阶段 2 的[固定 L4 候选](AI_P5_L4_ACCEPTANCE.md)复用[自身估值与成对排序](AI_P5_OWN_PAIRS.md)、[四人全候选网络](AI_P5_CAPACITY.md)及威胁模型。在最高自身胜率完全并列时，将未知补牌按同层公开剩余分布计入目标对手胜率。工程测试 60/60 通过，正式实力 NOT RUN。待核验 1,152 局对 L3 及另 576 对同版本干扰开关，尚未替换游戏策略。
 
 ## P0 局部核验记录 · 2026-12-08
 
