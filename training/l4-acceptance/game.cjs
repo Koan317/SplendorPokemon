@@ -58,6 +58,7 @@ function replay({seed,n,seat},line,enabled) {
       assert.notEqual(id,proof.baseId);
       assert.equal(id,scores.reduce((a,b)=>a.value>=b.value?a:b).id);
       assert.ok(proof.after<proof.baseAfter && proof.target!==seat);
+      assert.ok(proof.selectedGain<proof.baseGain);
     }
     sim.applyGameAction(board,id);
   }

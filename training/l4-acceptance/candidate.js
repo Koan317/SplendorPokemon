@@ -15,6 +15,22 @@ function l4RemainingCards(library, observation) {
     [level,cards.filter(c=>!seen.has(c.id))]));
 }
 
+// Compare the target's best immediately available trophy gain on visible
+// cards. A projected refill is uncertain and belongs in the expectation only.
+function l4VisibleGain(api,board,seat) {
+  if (board.victoryResolved || (board.endTriggered && seat<board.currentPlayerIndex)) return 0;
+  const view = {...board,currentPlayerIndex:seat,perTurn:{primaryAction:null,evolved:false}};
+  const player = view.players[seat];
+  let best = 0;
+  for (const a of api.enumerateActions(view)) {
+    if (a.type!=="buy" && a.type!=="evolve") continue;
+    const card = a.source==="market" ? view.market.slotsByLevel[a.level][a.slot] : player.reserved[a.slot];
+    const base = a.type==="evolve" ? player.hand.find(c=>c.id===a.baseId).point : 0;
+    best = Math.max(best,card.point-base);
+  }
+  return best;
+}
+
 function createL4Candidate(api, assets, cards) {
   const {base,pair,capacity,threat} = assets;
   const paired = api.createOwnPairScorer(pair,base);
@@ -53,18 +69,33 @@ function createL4Candidate(api, assets, cards) {
       if (!pool.length) return probability(board,seat,ranked);
       refillCases+=pool.length;
       const slots = board.market.slotsByLevel[action.level];
-      let total = 0;
+      let mean = 0, count = 0;
       // This is a private projection. The new card cannot affect current rank.
       try {
         for (const card of pool) {
           slots[action.slot] = card;
-          total+=probability(board,seat,ranked);
+          // A constant probability must stay identical across deck sizes.
+          mean+=(probability(board,seat,ranked)-mean)/++count;
         }
       } finally { slots[action.slot] = null; }
-      return total/pool.length;
+      return mean;
     }
-    return api.scoreInterference(input,own,estimate,
-      trace ? event=>trace({...event,refillCases}) : undefined);
+    let proposal;
+    const scores = api.scoreInterference(input,own,estimate,event=>{ proposal = event; });
+    if (!proposal) return own;
+    const event = {...proposal,refillCases};
+    if (event.selectedId!==event.baseId) {
+      const board = api.publicCounterfactualBoard(input);
+      const gain = id=>l4VisibleGain(api,api.simulateGameAction(board,id),event.target);
+      event.baseGain = gain(event.baseId);
+      event.selectedGain = gain(event.selectedId);
+      if (event.selectedGain>=event.baseGain) {
+        trace?.({...event,selectedId:event.baseId,after:event.baseAfter,blocked:false});
+        return own;
+      }
+    }
+    trace?.(event);
+    return scores;
   };
 }
-if (typeof module!=="undefined") module.exports = {createL4Candidate,l4RemainingCards};
+if (typeof module!=="undefined") module.exports = {createL4Candidate,l4RemainingCards,l4VisibleGain};

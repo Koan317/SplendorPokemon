@@ -108,12 +108,21 @@ async function execute(opt,stage,signal) {
       cpu:os.cpus()[0].model,platform:process.platform,commit:current.commit,commitError:current.commitError});
     try {
       if (tasks.length && fs.existsSync(tar)) fs.renameSync(tar,tar+".previous");
-      await runJobs(tasks,opt.workers,signal,{log,progress:()=>{},save(row,job) {
+      const callbacks = {log,progress:()=>{},save(row,job) {
         validate(row,job);
         atomic(checkpoint(job),JSON.stringify({row,sha256:digest({signature,row})}));
         rows.push(row);
         if (rows.length%32===0) console.log(rows.length+"/"+stage.jobs.length);
-      }},require.resolve("./game.cjs"));
+      }};
+      for (const split of ["interference","adjacent"]) {
+        rows.sort((a,b)=>a.job.index-b.job.index);
+        const progress = report(stage,rows);
+        if (progress.status==="complete" || signal.aborted) break;
+        const todo = tasks.filter(j=>j.split===split);
+        if (!todo.length) continue;
+        if (split==="adjacent" && !opt.smoke) assert.ok(progress.interference?.passed);
+        await runJobs(todo,opt.workers,signal,callbacks,require.resolve("./game.cjs"));
+      }
       return pack(out,id,stage,rows,log);
     } catch (e) {
       log({event:"failed",error:e.message});
@@ -126,12 +135,12 @@ async function main(args) {
   const full = args.includes("--full"), check = args.includes("--verify");
   const opt = options(args.filter(a=>a!=="--full" && a!=="--verify"));
   if (opt.help) return console.log("node training/l4-acceptance/run.cjs (--smoke | --full) [--verify]"+
-    " [--workers N] [--max-jobs N] [--hours H] [--out DIR]\n正式 1728 项，2304 局。Ctrl+C 暂停，原命令恢复。");
+    " [--workers N] [--max-jobs N] [--hours H] [--out DIR]\n先跑 576 对干扰，通过后继续。最多 2304 局。Ctrl+C 暂停，原命令恢复。");
   assert.ok(full!==opt.smoke,"请选择 --full 或 --smoke");
   assert.ok(opt.workers<=24 && (opt.hours===Infinity || opt.hours*3600000<2**31));
   const stage = schedule(opt.smoke);
   if (!args.some(a=>a==="--out" || a.startsWith("--out="))) {
-    opt.out = path.join(root,"offline-results","l4-acceptance-"+stage.config.profile+"-v1");
+    opt.out = path.join(root,"offline-results","l4-acceptance-"+stage.config.profile+"-v2");
   }
   const tar = path.join(opt.out,"RETURN.tar.gz");
   const done = r=>console.log("已核验",r.status,r.completed,r.quality,tar);

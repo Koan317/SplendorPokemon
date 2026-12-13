@@ -5,7 +5,7 @@ const {execFileSync} = require("node:child_process");
 const sim = require("../game.simulation.cjs");
 const cards = require("../cards.json");
 const {models,l4,validate} = require("../training/l4-acceptance/game.cjs");
-const {createL4Candidate,l4RemainingCards} = require("../training/l4-acceptance/candidate.js");
+const {createL4Candidate,l4RemainingCards,l4VisibleGain} = require("../training/l4-acceptance/candidate.js");
 const {schedule,checkSeeds,report,summary} = require("../training/l4-acceptance/protocol.cjs");
 
 test("published L3, paired L4 and four-seat network remain distinct and hidden-order invariant",async()=>{
@@ -39,7 +39,12 @@ test("unknown pool excludes stacked, reserved, visible and previously revealed c
 });
 
 test("market tie averages every possible refill for the same target, never sacrifices a unique best",()=>{
-  const board = sim.createSimulation(2,83820), input = sim.prepareDecision(board,3).input;
+  const board = sim.createSimulation(2,83820);
+  const card = board.market.slotsByLevel[1][1];
+  card.cost = [{ball_color:0,number:1}];
+  card.point = 2;
+  board.players[1].tokens[0] = 1;
+  const input = sim.prepareDecision(board,3).input;
   const before = JSON.stringify(input);
   let unique = false;
   const values = [], api = {...sim,
@@ -60,6 +65,7 @@ test("market tie averages every possible refill for the same target, never sacri
   const scores = score(input,{trace:e=>change=e});
   assert.equal(change.baseId,input.actions[0].id);
   assert.equal(change.selectedId,input.actions[1].id);
+  assert.deepEqual([change.baseGain,change.selectedGain],[2,0]);
   assert.equal(change.refillCases,2*board.decks.lv1.length);
   assert.equal(scores[1].value,2);
   assert.equal(values.length,2*board.decks.lv1.length);
@@ -67,11 +73,44 @@ test("market tie averages every possible refill for the same target, never sacri
     assert.deepEqual(values.filter(([seat,s])=>seat===1 && slot===s).map(v=>v[2]).sort(),
       Array.from(board.decks.lv1,c=>c.id).sort());
   }
+  board.players[1].reserved.push({...card,id:"equivalent"});
+  const protectedInput = sim.prepareDecision(board,3).input;
+  assert.deepEqual(score(protectedInput),score(protectedInput,{interference:false}));
   unique = true;
   values.length = 0;
   assert.deepEqual(score(input),score(input,{interference:false}));
   assert.equal(values.length,0);
   assert.equal(JSON.stringify(input),before);
+});
+
+test("identical refill probabilities remain tied across different pool sizes",()=>{
+  const b = sim.createSimulation(2,83822);
+  const base = b.market.slotsByLevel[2][0];
+  base.cost = [{ball_color:0,number:1}];
+  base.point = 2;
+  b.players[1].tokens[0] = 1;
+  b.history = [...b.decks.lv1.slice(10),...b.decks.lv2.slice(20)].map(c=>({revealedCardId:c.id}));
+  const {input} = sim.prepareDecision(b,3);
+  const api = {...sim,createOwnPairScorer:()=>i=>i.actions.map(a=>({id:a.id,
+    value:Number(a.type==="reserve" && a.slot===0 && a.level<=2)})),
+    valueProbability:()=>0.3732500623158963};
+  const score = createL4Candidate(api,models,cards);
+  let event;
+  assert.deepEqual(score(input,{trace:e=>event=e}),score(input,{interference:false}));
+  assert.equal(event.refillCases,30);
+  assert.equal(event.baseAfter,event.after);
+  assert.equal(event.selectedId,event.baseId);
+});
+
+test("visible opportunity uses net evolution points and respects the last round",()=>{
+  const board = sim.createSimulation(3,83824);
+  const player = board.players[0];
+  player.hand = [{id:"base",name:"base",point:2,evolution:{name:"next",cost:{ball_color:0,number:0}}}];
+  player.reserved = [{id:"evolved",name:"next",point:5,cost:[{ball_color:1,number:2}]}];
+  board.currentPlayerIndex = 1;
+  assert.equal(l4VisibleGain(sim,board,0),3);
+  board.endTriggered = true;
+  assert.equal(l4VisibleGain(sim,board,0),0);
 });
 
 test("disjoint schedules, 128 full rotations, 64 matched rotations and no holdout leakage",()=>{
@@ -98,6 +137,9 @@ test("every table must pass both gates, and target decrease alone cannot offset 
     return {job,on,off,peakRssKiB:1};
   });
   const result = ()=>report(stage,rows);
+  const gate = ()=>report(stage,rows.slice(0,576));
+  assert.equal(gate().status,"paused");
+  assert.equal(gate().quality,"NOT RUN");
   assert.equal(result().quality,"PASS");
   assert.doesNotMatch(summary(result()),/undefined|NaN/);
   const two = rows.filter(r=>!r.off && r.job.n===2);
@@ -109,7 +151,13 @@ test("every table must pass both gates, and target decrease alone cannot offset 
     r.on.changes = [];
     r.off.winner = r.on.winner;
   }
-  assert.equal(result().interference.passed,false);
+  assert.equal(gate().interference.passed,false);
+  assert.equal(gate().status,"complete");
+  assert.equal(gate().quality,"FAIL");
+  assert.equal(gate().games,1152);
+  assert.equal(gate().adjacent,undefined);
+  assert.match(summary(gate()),/跳过相邻/);
+  assert.throws(result,/before gate/);
   const paired = rows.filter(r=>r.off && r.job.n===2);
   for (const [i,r] of paired.entries()) {
     const rival = 1-r.job.seat;
@@ -117,10 +165,11 @@ test("every table must pass both gates, and target decrease alone cannot offset 
     if (i<66) r.off.winner = rival;
     else r.on.winner = rival;
   }
-  const risk = result().interference;
+  const risk = gate().interference;
   assert.ok(risk.target.mean<0 && risk.own.mean>0 && risk.own.ci95[0]<-.03);
   assert.equal(risk.passed,false);
-  assert.equal(report(stage,rows.slice(1)).quality,"NOT RUN");
+  assert.equal(report(stage,rows.slice(1,576)).quality,"NOT RUN");
+  assert.throws(()=>report(stage,rows.slice(1)),/before gate/);
   assert.throws(()=>report(stage,[rows[0],rows[0]]));
 });
 
@@ -136,10 +185,10 @@ test("tiny offline run resumes, verifies both arms and rejects damaged evidence"
   const r = read("handoff/RESULTS.json");
   assert.equal(r.games,9);
   assert.equal(r.quality,"NOT RUN");
-  const saved = read("checkpoints/3.json"), job = schedule(true).jobs[3];
+  const saved = read("checkpoints/0.json"), job = schedule(true).jobs[0];
   validate(saved.row,job);
   saved.row.off.winner = 1-saved.row.off.winner;
   assert.throws(()=>validate(saved.row,job));
-  fs.writeFileSync(path.join(out,"checkpoints/3.json"),JSON.stringify(saved));
+  fs.writeFileSync(path.join(out,"checkpoints/0.json"),JSON.stringify(saved));
   assert.throws(()=>cli("--workers","1"),/损坏的断点/);
 });
