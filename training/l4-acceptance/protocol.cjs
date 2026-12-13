@@ -8,7 +8,7 @@ function schedule(smoke) {
   const profile = smoke ? "smoke" : "formal", jobs = [], seeds = {};
   for (const [split,count] of [["interference",64],["adjacent",128]]) {
     seeds[split] = Array.from({length:smoke?1:count},(_,i)=>
-      parseInt(hash("p5-l4-v2/"+profile+"/"+split+"/"+i).slice(0,8),16));
+      parseInt(hash("p5-l4-v3/"+profile+"/"+split+"/"+i).slice(0,8),16));
     for (const seed of seeds[split]) for (const n of [2,3,4]) {
       for (let seat=0;seat<(smoke?1:n);seat++) jobs.push({index:jobs.length,split,seed,n,seat});
     }
@@ -16,9 +16,9 @@ function schedule(smoke) {
   const all = Object.values(seeds).flat();
   assert.equal(new Set(all).size,all.length);
   assert.ok(all.every(s=>s>1000000));
-  return {jobs,config:{version:2,profile,seeds,maxActions,floor:{2:.60,3:.45,4:.35},
+  return {jobs,config:{version:3,profile,seeds,maxActions,floor:{2:.60,3:.45,4:.35},
     ownLower:-.03,bootstrap:{unit:"shuffle",samples:5000,seed:317},
-    opponent:"L3",policy:"paired 2/3, networkAll 4, require reduced visible trophy opportunity on own ties",
+    opponent:"L3",policy:"v2 plus visible trophy denial must persist to the end of the acting turn",
     stopOnInterferenceFailure:!smoke}};
 }
 
@@ -33,7 +33,9 @@ function checkSeeds(config) {
   visit(schedule(config.profile==="formal").config.seeds);
   for (const profile of ["formal","smoke"]) for (const [split,count] of [["adjacent",128],["interference",64]]) {
     for (let i=0;i<(profile==="smoke"?1:count);i++) {
-      visit(parseInt(hash("p5-l4-v1/"+profile+"/"+split+"/"+i).slice(0,8),16));
+      for (const version of [1,2]) {
+        visit(parseInt(hash("p5-l4-v"+version+"/"+profile+"/"+split+"/"+i).slice(0,8),16));
+      }
     }
   }
   for (const dir of ["audit","training"]) {

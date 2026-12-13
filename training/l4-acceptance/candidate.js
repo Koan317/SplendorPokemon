@@ -31,6 +31,20 @@ function l4VisibleGain(api,board,seat) {
   return best;
 }
 
+// Finish only the acting player's turn on a private, deck-free projection.
+// Both lines use the same own policy, with no recursive interference.
+function l4EndOfTurn(api,board,actor,policy) {
+  const continuation = [];
+  while (!board.victoryResolved && board.currentPlayerIndex===actor) {
+    const {input} = api.prepareDecision(board,3);
+    const action = input.actions.length===1 ? input.actions[0] :
+      policy(input).reduce((a,b)=>a.value>=b.value?a:b);
+    api.applyGameAction(board,action.id);
+    continuation.push(action.id);
+  }
+  return continuation;
+}
+
 function createL4Candidate(api, assets, cards) {
   const {base,pair,capacity,threat} = assets;
   const paired = api.createOwnPairScorer(pair,base);
@@ -56,7 +70,8 @@ function createL4Candidate(api, assets, cards) {
 
   return function scoreL4(input,{interference=true,trace}={}) {
     if (input.difficulty!==3) throw new RangeError("Expected L4");
-    const own = (input.observation.playerCount===4 ? four : paired)(input);
+    const policy = input.observation.playerCount===4 ? four : paired;
+    const own = policy(input);
     if (!interference) return own;
     let unseen, refillCases = 0;
     // scoreInterference builds a deck-free board. Only a hypothetical market
@@ -86,10 +101,18 @@ function createL4Candidate(api, assets, cards) {
     const event = {...proposal,refillCases};
     if (event.selectedId!==event.baseId) {
       const board = api.publicCounterfactualBoard(input);
-      const gain = id=>l4VisibleGain(api,api.simulateGameAction(board,id),event.target);
-      event.baseGain = gain(event.baseId);
-      event.selectedGain = gain(event.selectedId);
-      if (event.selectedGain>=event.baseGain) {
+      const baseLine = api.simulateGameAction(board,event.baseId);
+      const selectedLine = api.simulateGameAction(board,event.selectedId);
+      const gain = line=>l4VisibleGain(api,line,event.target);
+      event.baseGain = gain(baseLine);
+      event.selectedGain = gain(selectedLine);
+      if (event.selectedGain<event.baseGain) {
+        event.baseContinuation = l4EndOfTurn(api,baseLine,board.currentPlayerIndex,policy);
+        event.selectedContinuation = l4EndOfTurn(api,selectedLine,board.currentPlayerIndex,policy);
+        event.baseEndGain = gain(baseLine);
+        event.selectedEndGain = gain(selectedLine);
+      }
+      if (event.selectedGain>=event.baseGain || event.selectedEndGain>=event.baseEndGain) {
         trace?.({...event,selectedId:event.baseId,after:event.baseAfter,blocked:false});
         return own;
       }
@@ -98,4 +121,4 @@ function createL4Candidate(api, assets, cards) {
     return scores;
   };
 }
-if (typeof module!=="undefined") module.exports = {createL4Candidate,l4RemainingCards,l4VisibleGain};
+if (typeof module!=="undefined") module.exports = {createL4Candidate,l4RemainingCards,l4VisibleGain,l4EndOfTurn};

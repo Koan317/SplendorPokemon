@@ -140,7 +140,7 @@ async function main(args) {
   assert.ok(opt.workers<=24 && (opt.hours===Infinity || opt.hours*3600000<2**31));
   const stage = schedule(opt.smoke);
   if (!args.some(a=>a==="--out" || a.startsWith("--out="))) {
-    opt.out = path.join(root,"offline-results","l4-acceptance-"+stage.config.profile+"-v2");
+    opt.out = path.join(root,"offline-results","l4-acceptance-"+stage.config.profile+"-v"+stage.config.version);
   }
   const tar = path.join(opt.out,"RETURN.tar.gz");
   const done = r=>console.log("已核验",r.status,r.completed,r.quality,tar);

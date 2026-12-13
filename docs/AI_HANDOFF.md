@@ -1,6 +1,6 @@
 # SplendorPokemon 项目交接 · 2026-12-14
 
-**当前阶段 2 · L4 开发与验收（P5）。** [v1 三种桌型实力均通过，干扰专项未通过](AI_P5_L4_ACCEPTANCE.md#v1-回传核验)。v2 待用户手动运行并回传。按 [AGENTS.md](../AGENTS.md) 和[技术方案第 10–11 节](AI_REFACTOR_PLAN.md#10-分阶段重构任务与门禁)执行。后续依次为 L5（P6）、五档标定、全项目回归（P7 验收）、清理与发布。
+**当前阶段 2 · L4 开发与验收（P5）。** [v2 干扰专项未通过](AI_P5_L4_ACCEPTANCE.md#v2-回传核验)。用户确认 v3 只修正本回合判断，最多再复验一次，若仍失败则停止试验并复盘。按 [AGENTS.md](../AGENTS.md) 和[技术方案第 10–11 节](AI_REFACTOR_PLAN.md#10-分阶段重构任务与门禁)执行。后续依次为 L5（P6）、五档标定、全项目回归（P7 验收）、清理与发布。
 
 ## 范围
 
@@ -19,4 +19,4 @@
 
 ## 阶段 2 进度
 
-v1 已复核 1,728 项，整体 FAIL，洗牌封存。v2 保留自身模型，修正补牌均值误差，干扰另须降低目标当前可见的最高奖杯净增量。工程测试 62/62 通过。用户运行 `node training/l4-acceptance/run.cjs --full`，回传 `offline-results/l4-acceptance-formal-v2/RETURN.tar.gz`。收到后先追加 `--verify` 复查。干扰失败时 576 项即为完整回传，通过后自动复查对 L3 的实力，共 1,728 项。全部达标再接入正式游戏并回归。
+v1 三种桌型相邻实力通过，干扰失败。v2 已复核 576 对，干扰失败，未复验对 L3 实力。v3 保留原门槛，在交棒时复核目标得分机会。工程测试 64/64 通过。用户运行 `node training/l4-acceptance/run.cjs --full`，回传 `offline-results/l4-acceptance-formal-v3/RETURN.tar.gz`。收到后先追加 `--verify` 复查。干扰失败时 576 项即为完整回传，通过后自动复查对 L3 的实力，共 1,728 项。全部达标再接入正式游戏并回归。

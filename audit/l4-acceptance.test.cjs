@@ -5,7 +5,7 @@ const {execFileSync} = require("node:child_process");
 const sim = require("../game.simulation.cjs");
 const cards = require("../cards.json");
 const {models,l4,validate} = require("../training/l4-acceptance/game.cjs");
-const {createL4Candidate,l4RemainingCards,l4VisibleGain} = require("../training/l4-acceptance/candidate.js");
+const {createL4Candidate,l4RemainingCards,l4VisibleGain,l4EndOfTurn} = require("../training/l4-acceptance/candidate.js");
 const {schedule,checkSeeds,report,summary} = require("../training/l4-acceptance/protocol.cjs");
 
 test("published L3, paired L4 and four-seat network remain distinct and hidden-order invariant",async()=>{
@@ -66,6 +66,7 @@ test("market tie averages every possible refill for the same target, never sacri
   assert.equal(change.baseId,input.actions[0].id);
   assert.equal(change.selectedId,input.actions[1].id);
   assert.deepEqual([change.baseGain,change.selectedGain],[2,0]);
+  assert.deepEqual([change.baseEndGain,change.selectedEndGain],[2,0]);
   assert.equal(change.refillCases,2*board.decks.lv1.length);
   assert.equal(scores[1].value,2);
   assert.equal(values.length,2*board.decks.lv1.length);
@@ -81,6 +82,50 @@ test("market tie averages every possible refill for the same target, never sacri
   assert.deepEqual(score(input),score(input,{interference:false}));
   assert.equal(values.length,0);
   assert.equal(JSON.stringify(input),before);
+});
+
+test("reserving a card already taken by the actor's own evolution gives no extra denial",()=>{
+  const b = sim.createSimulation(2,83820);
+  const card = b.market.slotsByLevel[1][1];
+  card.cost = [{ball_color:0,number:1}];
+  card.point = 2;
+  b.players[1].tokens[0] = 1;
+  b.players[0].hand = [{id:"base",name:"base",point:0,
+    evolution:{name:card.name,cost:{ball_color:0,number:0}}}];
+  const input = sim.prepareDecision(b,3).input;
+  const api = {...sim,createOwnPairScorer:()=>i=>i.actions.map(a=>({id:a.id,value:
+    i.observation.perTurn.primaryAction ? Number(a.type==="evolve") :
+      Number(a.type==="reserve" && a.level===1 && a.slot<2)})),
+    threatFeatures:board=>[Number(board.history?.[0]?.slot===0)],
+    valueProbability:(weights,x)=>x[0]};
+  const score = createL4Candidate(api,models,cards);
+  let e;
+  const before = JSON.stringify(b);
+  assert.deepEqual(score(input,{trace:event=>e=event}),score(input,{interference:false}));
+  assert.deepEqual([e.baseGain,e.selectedGain,e.baseEndGain,e.selectedEndGain],[2,0,0,0]);
+  assert.match(e.baseContinuation[0],/^evolve:market:/);
+  assert.match(e.selectedContinuation[0],/^evolve:reserved:/);
+  assert.equal(e.selectedId,e.baseId);
+  assert.equal(JSON.stringify(b),before);
+});
+
+test("turn projection handles excess returns and stops on handoff or terminal",()=>{
+  const b = sim.createSimulation(2,83823);
+  b.players[0].tokens = [3,2,2,2,2,0];
+  b.perTurn = {primaryAction:"take3",evolved:true};
+  const board = sim.publicCounterfactualBoard(sim.prepareDecision(b,3).input);
+  const copy = sim.simulateGameAction(board,"end");
+  const tied = input=>input.actions.map(a=>({id:a.id,value:0}));
+  const path = l4EndOfTurn(sim,copy,0,tied);
+  assert.deepEqual(path,["return:1,0,0,0,0,0","end"]);
+  assert.equal(copy.currentPlayerIndex,1);
+  assert.deepEqual(l4EndOfTurn(sim,copy,0,tied),[]);
+  copy.endTriggered = true;
+  copy.endTriggerTurn = copy.turn;
+  copy.perTurn = {primaryAction:"buy",evolved:true};
+  assert.deepEqual(l4EndOfTurn(sim,copy,1,tied),["end"]);
+  assert.ok(copy.victoryResolved);
+  assert.deepEqual(l4EndOfTurn(sim,copy,1,tied),[]);
 });
 
 test("identical refill probabilities remain tied across different pool sizes",()=>{
