@@ -6,7 +6,7 @@ const sim = require("../game.simulation.cjs");
 const cards = require("../cards.json");
 const {models,l4,validate} = require("../training/l4-acceptance/game.cjs");
 const {createL4Candidate,l4RemainingCards,l4VisibleGain,l4EndOfTurn} = require("../training/l4-acceptance/candidate.js");
-const {schedule,checkSeeds,report,summary} = require("../training/l4-acceptance/protocol.cjs");
+const {schedule,adjacentSchedule,checkSeeds,report,summary} = require("../training/l4-acceptance/protocol.cjs");
 
 test("published L3, paired L4 and four-seat network remain distinct and hidden-order invariant",async()=>{
   const paired = sim.createOwnPairScorer(models.pair,models.base);
@@ -172,7 +172,7 @@ test("disjoint schedules, 128 full rotations, 64 matched rotations and no holdou
 });
 
 // All outcomes here are synthetic. Completely separate from the offline games.
-test("every table must pass both gates, and target decrease alone cannot offset own risk",()=>{
+test("archived v3 verdict still requires both point estimates and the own risk floor",()=>{
   const stage = schedule(false);
   const rows = stage.jobs.map(job=>{
     const alt = (job.seat+1)%job.n;
@@ -218,21 +218,59 @@ test("every table must pass both gates, and target decrease alone cannot offset 
   assert.throws(()=>report(stage,[rows[0],rows[0]]));
 });
 
-test("tiny offline run resumes, verifies both arms and rejects damaged evidence",t=>{
+test("frozen v3 uses only new rotations, with both paired point estimates diagnostic",()=>{
+  const stage = adjacentSchedule(false);
+  const {jobs,config} = stage;
+  assert.equal(checkSeeds(config).shuffles,128);
+  assert.equal(jobs.length,1152);
+  assert.ok(jobs.every(j=>j.split==="adjacent"));
+  for (const seed of config.seeds.adjacent) for (const n of [2,3,4]) {
+    assert.deepEqual(jobs.filter(j=>j.seed===seed && j.n===n).map(j=>j.seat),Array.from({length:n},(_,i)=>i));
+  }
+  const rows = jobs.map(job=>({job,off:null,peakRssKiB:1,
+    on:{winner:job.seat,ms:[1],moves:[1],refillDecisions:0}}));
+  const partial = report(stage,rows.slice(1));
+  assert.equal(partial.status,"paused");
+  assert.equal(partial.quality,"NOT RUN");
+  assert.equal(partial.adjacent,undefined);
+  const r = report(stage,rows);
+  assert.equal(r.games,1152);
+  assert.equal(r.quality,"PASS");
+  assert.equal(r.interference.originalPassed,false);
+  assert.equal(r.interference.passed,true);
+  assert.ok(r.interference.own.mean<0 && r.interference.target.mean>0);
+  assert.match(summary(r),/原裁定 FAIL/);
+  assert.doesNotMatch(summary(r),/undefined|NaN/);
+  const risk = structuredClone(stage);
+  risk.config.reference.interference.own.ci95[0] = -.03;
+  assert.equal(report(risk,[]).interference.passed,true);
+  risk.config.reference.interference.own.ci95[0] = -.030001;
+  assert.equal(report(risk,[]).quality,"FAIL");
+  assert.throws(()=>report(risk,rows),/before gate/);
+  for (const n of [2,3,4]) {
+    const group = rows.filter(r=>r.job.n===n);
+    for (const row of group) row.on.winner = (row.job.seat+1)%n;
+    assert.equal(report(stage,rows).quality,"FAIL");
+    for (const row of group) row.on.winner = row.job.seat;
+  }
+});
+
+test("tiny adjacent run resumes, verifies all three table sizes and rejects damaged evidence",t=>{
   const out = fs.mkdtempSync(path.join(os.tmpdir(),"l4-accept-"));
   t.after(()=>fs.rmSync(out,{force:true,recursive:true}));
   const cli = (...args)=>execFileSync(process.execPath,[require.resolve("../training/l4-acceptance/run.cjs"),
     "--smoke","--out",out,...args],{encoding:"utf8",stdio:"pipe",timeout:120000});
   const read = file=>JSON.parse(fs.readFileSync(path.join(out,file)));
-  assert.match(cli("--max-jobs","2","--workers","1"),/paused 2 NOT RUN/);
-  assert.match(cli("--workers","2"),/complete 6 NOT RUN/);
-  assert.match(cli("--verify"),/complete 6 NOT RUN/);
+  assert.match(cli("--max-jobs","1","--workers","1"),/paused 1 NOT RUN/);
+  assert.match(cli("--workers","2"),/complete 3 NOT RUN/);
+  assert.match(cli("--verify"),/complete 3 NOT RUN/);
   const r = read("handoff/RESULTS.json");
-  assert.equal(r.games,9);
+  assert.equal(r.games,3);
   assert.equal(r.quality,"NOT RUN");
-  const saved = read("checkpoints/0.json"), job = schedule(true).jobs[0];
+  const saved = read("checkpoints/0.json"), job = adjacentSchedule(true).jobs[0];
   validate(saved.row,job);
-  saved.row.off.winner = 1-saved.row.off.winner;
+  assert.equal(saved.row.off,null);
+  saved.row.on.winner = 1-saved.row.on.winner;
   assert.throws(()=>validate(saved.row,job));
   fs.writeFileSync(path.join(out,"checkpoints/0.json"),JSON.stringify(saved));
   assert.throws(()=>cli("--workers","1"),/损坏的断点/);

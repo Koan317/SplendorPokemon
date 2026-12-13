@@ -1,0 +1,33 @@
+{
+  "commit": "619dfed",
+  "archiveSha256": "16cac4d333cebc50997b54cca1d5cbd55163e98a2400259ec9d6ddf01b301eae",
+  "policySha256": "4a86c885f3768f2bc3c267178d54edb1f2196c0a84321dd523017d9b9d16ef3e",
+  "snapshots": {
+    "l3": "c4948bf78648da899b4e492a8bb154be416df446b3de11349eacee027a1b57dc",
+    "base": "68e7e6f48c3a1e89162391be89fe01beeb1a65dd408ee80a1fae00fcc7cd1418",
+    "pair": "72a267099e18b7d5803cbf0c7738f08978372c5f7c5c650be0bb4be9aabe0547",
+    "capacity": "67d05123f829a45c680c76a28509b659ebd35e87d78f90ad001c20065cfa703a",
+    "threat": "e24aa03e707b971de05aac1f76f6b50597eaaf6a9f9c9faa94d317da578758b3"
+  },
+  "originalQuality": "FAIL",
+  "interference": {
+    "pairs": 576,
+    "changed": 2,
+    "ties": 1789,
+    "own": {
+      "mean": -0.001736111111111111,
+      "ci95": [
+        -0.005208333333333333,
+        0
+      ]
+    },
+    "target": {
+      "mean": 0.001736111111111111,
+      "ci95": [
+        0,
+        0.005208333333333333
+      ]
+    },
+    "passed": false
+  }
+}

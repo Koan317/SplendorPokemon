@@ -6,7 +6,7 @@ const {root,options,hash} = require("../l4-oracle/protocol.cjs");
 const {atomic,lock} = require("../l4-oracle/run.cjs");
 const {runJobs} = require("../l4-oracle/workers.cjs");
 const {models,validate} = require("./game.cjs");
-const {schedule,checkSeeds,report,summary} = require("./protocol.cjs");
+const {adjacentSchedule,checkSeeds,report,summary} = require("./protocol.cjs");
 const digest = value=>hash(JSON.stringify(value));
 const json = value=>JSON.stringify(value,null,2)+"\n";
 
@@ -114,14 +114,9 @@ async function execute(opt,stage,signal) {
         rows.push(row);
         if (rows.length%32===0) console.log(rows.length+"/"+stage.jobs.length);
       }};
-      for (const split of ["interference","adjacent"]) {
-        rows.sort((a,b)=>a.job.index-b.job.index);
-        const progress = report(stage,rows);
-        if (progress.status==="complete" || signal.aborted) break;
-        const todo = tasks.filter(j=>j.split===split);
-        if (!todo.length) continue;
-        if (split==="adjacent" && !opt.smoke) assert.ok(progress.interference?.passed);
-        await runJobs(todo,opt.workers,signal,callbacks,require.resolve("./game.cjs"));
+      if (tasks.length && !signal.aborted) {
+        assert.ok(report(stage,rows).interference.passed,"Frozen L4 exceeds own risk limit");
+        await runJobs(tasks,opt.workers,signal,callbacks,require.resolve("./game.cjs"));
       }
       return pack(out,id,stage,rows,log);
     } catch (e) {
@@ -135,12 +130,12 @@ async function main(args) {
   const full = args.includes("--full"), check = args.includes("--verify");
   const opt = options(args.filter(a=>a!=="--full" && a!=="--verify"));
   if (opt.help) return console.log("node training/l4-acceptance/run.cjs (--smoke | --full) [--verify]"+
-    " [--workers N] [--max-jobs N] [--hours H] [--out DIR]\n先跑 576 对干扰，通过后继续。最多 2304 局。Ctrl+C 暂停，原命令恢复。");
+    " [--workers N] [--max-jobs N] [--hours H] [--out DIR]\n冻结 v3，仅复验 L4 对 L3，共 1152 局。Ctrl+C 暂停，原命令恢复。");
   assert.ok(full!==opt.smoke,"请选择 --full 或 --smoke");
   assert.ok(opt.workers<=24 && (opt.hours===Infinity || opt.hours*3600000<2**31));
-  const stage = schedule(opt.smoke);
+  const stage = adjacentSchedule(opt.smoke);
   if (!args.some(a=>a==="--out" || a.startsWith("--out="))) {
-    opt.out = path.join(root,"offline-results","l4-acceptance-"+stage.config.profile+"-v"+stage.config.version);
+    opt.out = path.join(root,"offline-results","l4-adjacent-"+stage.config.profile+"-v"+stage.config.version);
   }
   const tar = path.join(opt.out,"RETURN.tar.gz");
   const done = r=>console.log("已核验",r.status,r.completed,r.quality,tar);
