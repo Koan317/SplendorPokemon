@@ -7,6 +7,7 @@ const {createAdjustedL3} = require("../training/l3-adjust/candidate.js");
 const {scorerFor,models} = require("../training/l3-adjust/game.cjs");
 const {schedule,checkSeeds,report,summary,selection} = require("../training/l3-adjust/run.cjs");
 const three = require("../training/l3-adjust/three.cjs");
+const formal = require("../training/l3-adjust/formal.cjs");
 
 test("mix only L3, respect each model's visibility and the first highest score",async()=>{
   const board = sim.createSimulation(3,317);
@@ -165,4 +166,87 @@ test("three-seat smoke uses a separate directory and resumes to a verified devel
   assert.equal(spec.config.reference.frozen.length,2);
   assert.deepEqual(spec.snapshots,spec.config.reference.snapshots);
   assert.ok(spec.sources["training/l3-adjust/three-reference.json"]);
+});
+
+test("retest freezes the selected shares and reuses only the first 64 new rotations for P4",()=>{
+  const stage = formal.schedule(false);
+  const {jobs,config} = stage;
+  assert.equal(formal.checkSeeds(config).shuffles,128);
+  assert.deepEqual(config.percentBySize,{2:80,3:75,4:60});
+  assert.equal(jobs.length,4224);
+  const byKind = kind=>jobs.filter(j=>j.kind===kind);
+  assert.equal(byKind("adjacent").length,3456);
+  assert.equal(byKind("masked").length,576);
+  assert.equal(byKind("prediction").length,192);
+  const keys = new Set(jobs.map(j=>[j.kind,j.seed,j.n,j.high,j.seat].join("/")));
+  assert.equal(keys.size,jobs.length);
+  for (const [i,j] of jobs.entries()) {
+    assert.equal(j.index,i);
+    assert.equal(j.percent,config.percentBySize[j.n]);
+    const paired = config.seeds.adjacent.slice(0,64).includes(j.seed);
+    if (j.kind!=="adjacent") assert.ok(paired);
+    if (j.kind==="prediction") continue;
+    assert.equal(j.masked,j.kind==="masked");
+    assert.equal(j.timed,paired && j.high===3 && !j.masked);
+    if (j.timed) assert.ok(keys.has(["masked",j.seed,j.n,3,j.seat].join("/")));
+  }
+  const synthetic = jobs.map(job=>({job,on:{moves:["end"],ms:[1],winner:0}}));
+  assert.equal(formal.report(stage,synthetic.slice(1)).quality,"NOT RUN");
+  assert.throws(()=>formal.report(stage,[synthetic[0],synthetic[0]]));
+});
+
+test("paired information gain weights table sizes equally, and all original gates are mandatory",()=>{
+  const {config,jobs} = formal.schedule(false);
+  const rows = jobs.filter(j=>j.timed || j.masked).map(job=>({job,on:{
+    winner:job.masked ? (job.seat+1)%job.n : job.seat,moves:[job.masked?"off":"on"]
+  }}));
+  const visibility = formal.visibilityReport(config,rows);
+  assert.equal(visibility.gain,1);
+  for (const {job,on} of rows) {
+    if (job.n===4) on.winner=job.masked ? job.seat : (job.seat+1)%4;
+    if (job.n===3) on.winner=job.seat;
+  }
+  const equal = formal.visibilityReport(config,rows);
+  assert.equal(equal.gain,0);
+  assert.deepEqual(equal.ci95,[0,0]);
+  const r = {visibility:equal,tables:[{uniform:true,pairs:[{passed:true}]}],
+    prediction:{model:{loss:.5,brier:.19,ece:.06},chance:{loss:.6,brier:.2}},latency:{p95Ms:5}};
+  const checks = ()=>formal.gates(config,r);
+  assert.ok(Object.values(checks()).every(Boolean));
+  r.prediction.model.loss=.6;
+  assert.equal(checks().prediction,false);
+  r.prediction.model.loss=.5;
+  r.prediction.model.brier=.2;
+  assert.equal(checks().prediction,false);
+  r.prediction.model.brier=.19;
+  r.prediction.model.ece=.06001;
+  r.latency.p95Ms=5.001;
+  r.visibility.gain=-.0001;
+  r.tables[0].uniform=false;
+  r.tables[0].pairs[0].passed=false;
+  assert.ok(Object.values(checks()).every(x=>!x));
+});
+
+test("retest smoke replays prediction labels, verifies masked matches and rejects missing L3 times",t=>{
+  const out = fs.mkdtempSync(path.join(os.tmpdir(),"l3-formal-"));
+  t.after(()=>fs.rmSync(out,{force:true,recursive:true}));
+  const cli = (...args)=>execFileSync(process.execPath,[require.resolve("../training/l3-adjust/formal.cjs"),
+    "--smoke","--out",out,...args],{encoding:"utf8",stdio:"pipe",timeout:120000});
+  const read = file=>JSON.parse(fs.readFileSync(path.join(out,file)));
+  assert.match(cli("--workers","1","--max-jobs","2"),/paused 2 NOT RUN/);
+  assert.match(cli("--workers","2"),/complete 5 NOT RUN/);
+  assert.match(cli("--verify"),/complete 5 NOT RUN/);
+  const r = read("handoff/RESULTS.json");
+  assert.deepEqual(r.counts,{adjacent:3,masked:1,prediction:1});
+  assert.equal(r.gates,undefined);
+  assert.ok(r.prediction.samples>0 && Number.isFinite(r.prediction.model.ece));
+  const {validate} = require("../training/l3-adjust/formal-game.cjs");
+  const {jobs} = formal.schedule(true);
+  for (const job of jobs.filter(j=>j.timed || j.kind==="prediction")) {
+    const {row} = read("checkpoints/"+job.index+".json");
+    validate(row,job);
+    if (job.timed) row.scoreMs.pop();
+    else row.on.winner=(row.on.winner+1)%job.n;
+    assert.throws(()=>validate(row,job));
+  }
 });
