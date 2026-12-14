@@ -6,6 +6,7 @@ const sim = require("../game.simulation.cjs");
 const {createAdjustedL3} = require("../training/l3-adjust/candidate.js");
 const {scorerFor,models} = require("../training/l3-adjust/game.cjs");
 const {schedule,checkSeeds,report,summary,selection} = require("../training/l3-adjust/run.cjs");
+const three = require("../training/l3-adjust/three.cjs");
 
 test("mix only L3, respect each model's visibility and the first highest score",async()=>{
   const board = sim.createSimulation(3,317);
@@ -103,4 +104,65 @@ test("four-game development smoke resumes, verifies both views and never selects
   saved.row.job.masked=false;
   fs.writeFileSync(path.join(out,"checkpoints/2.json"),JSON.stringify(saved));
   assert.throws(()=>cli("--workers","1"),/损坏的断点/);
+});
+
+test("three-seat extension locks the parent shuffles, baselines and all 1296 jobs",()=>{
+  const {jobs,config} = three.schedule(false);
+  assert.deepEqual(config.seeds,schedule(false).config.seeds);
+  assert.equal(three.checkSeeds(config).shuffles,48);
+  assert.equal(config.reference.baseline.wins,121);
+  assert.equal(config.reference.baseline.games,144);
+  assert.deepEqual(config.reference.frozen.map(t=>[t.n,t.percent]),[[2,80],[4,60]]);
+  const keys = new Set(jobs.map(j=>[j.seed,j.n,j.seat,j.percent,j.high,j.masked].join("/")));
+  assert.equal(jobs.length,1296);
+  assert.equal(keys.size,jobs.length);
+  for (const seed of config.seeds.adjacent) for (const seat of [0,1,2]) for (const share of [65,70,75]) {
+    for (const suffix of ["3/false","3/true","4/false"]) {
+      assert.ok(keys.has([seed,3,seat,share,suffix].join("/")));
+    }
+  }
+});
+
+test("three-seat screening holds the other tables fixed and stops without a qualifying share",()=>{
+  const stage = three.schedule(false);
+  const rows = stage.jobs.map(job=>({job,peakRssKiB:1,on:{moves:[job.masked?"off":"on"],ms:[1],
+    winner:(job.seat+1)%3}}));
+  const result = ()=>three.report(stage,rows);
+  const setWins = (percent,high,wins)=>{
+    const group = rows.filter(r=>r.job.percent===percent && r.job.high===high && !r.job.masked);
+    group.forEach(({on,job},i)=>{on.winner=i<wins ? job.seat : (job.seat+1)%3;});
+  };
+  for (const share of [65,70,75]) {
+    setWins(share,3,99);
+    setWins(share,4,121);
+  }
+  assert.equal(three.report(stage,rows.slice(1)).recommendation,undefined);
+  assert.equal(result().recommendation,null); // 22 wins apart exceeds 15 pp.
+  setWins(65,3,100);
+  assert.equal(result().recommendation.percentBySize[3],65); // 21 wins apart.
+  for (const share of [70,75]) setWins(share,3,117);
+  const r = result();
+  assert.equal(r.quality,"NOT RUN");
+  assert.equal(r.games,1296);
+  assert.deepEqual(r.recommendation.percentBySize,{2:80,3:70,4:60});
+  assert.equal(r.recommendation.worstSpread,9/96);
+  assert.match(three.summary(r),/80%、70%、60%/);
+  for (const row of rows) row.on.moves=["same"];
+  assert.equal(result().recommendation,null);
+});
+
+test("three-seat smoke uses a separate directory and resumes to a verified development archive",t=>{
+  const out = fs.mkdtempSync(path.join(os.tmpdir(),"l3-three-"));
+  t.after(()=>fs.rmSync(out,{force:true,recursive:true}));
+  const cli = (...args)=>execFileSync(process.execPath,[require.resolve("../training/l3-adjust/three.cjs"),
+    "--smoke","--out",out,...args],{encoding:"utf8",stdio:"pipe",timeout:120000});
+  assert.match(cli("--workers","1","--max-jobs","1"),/paused 1 NOT RUN/);
+  assert.match(cli("--workers","2"),/complete 3 NOT RUN/);
+  assert.match(cli("--verify"),/complete 3 NOT RUN/);
+  const read = name=>JSON.parse(fs.readFileSync(path.join(out,"handoff",name)));
+  assert.equal(read("RESULTS.json").recommendation,undefined);
+  const {spec} = read("MANIFEST.json");
+  assert.equal(spec.config.reference.frozen.length,2);
+  assert.deepEqual(spec.snapshots,spec.config.reference.snapshots);
+  assert.ok(spec.sources["training/l3-adjust/three-reference.json"]);
 });

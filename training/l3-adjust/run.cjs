@@ -33,11 +33,11 @@ function schedule(smoke) {
     selection:"Common share first, then per size. Require nonnegative mean visibility gain."}};
 }
 
-function checkSeeds(config) {
-  const excluded = [schedule(config.profile!=="smoke").config.seeds];
+function checkSeeds(config,additional=[],parentSignature=null) {
+  const excluded = [schedule(config.profile!=="smoke").config.seeds,...additional];
   for (const smoke of [true,false]) excluded.push(prior.schedule(smoke).config.seeds,
     prior.adjacentSchedule(smoke).config.seeds,calibration.schedule(smoke).config.seeds);
-  return prior.checkSeeds(config,excluded);
+  return prior.checkSeeds(config,excluded,parentSignature);
 }
 
 function visibility(config,rows,n,percent) {
@@ -61,7 +61,7 @@ function visibility(config,rows,n,percent) {
 }
 
 // Compare only development rows. Integer seat weights preserve an exact zero gain.
-function selection(candidates) {
+function selection(candidates,fixed=[]) {
   const options = candidates.filter(c=>c.percent>0);
   function assess(tables) {
     if (!tables.every(t=>t.passed && t.visibility.changed>0)) return null;
@@ -73,10 +73,11 @@ function selection(candidates) {
       worstSpread:Math.max(...tables.map(t=>t.spread)),gain:total/(36*differences.length),
       gainCI95:interval(differences).map(x=>x/36)};
   }
-  const common = options.map(c=>assess(c.tables)).filter(Boolean);
+  const common = fixed.length ? [] : options.map(c=>assess(c.tables)).filter(Boolean);
   if (common.length) return common.sort((a,b)=>a.worstSpread-b.worstSpread ||
     a.percentBySize[2]-b.percentBySize[2])[0];
-  const best = [2,3,4].map(n=>options.flatMap(c=>c.tables)
+  const pool = [...fixed,...options.flatMap(c=>c.tables)];
+  const best = [2,3,4].map(n=>pool
     .filter(t=>t.n===n && t.passed && t.visibility.changed>0)
     .sort((a,b)=>a.spread-b.spread || a.percent-b.percent)[0]);
   return best.every(Boolean) ? assess(best) : null;
@@ -117,4 +118,4 @@ function summary(r) {
 const runner = createRunner({entry:module,worker:require.resolve("./game.cjs"),name:"l3-adjust",
   description:"仅开发筛选，48 次洗牌，共 6912 局。",schedule,checkSeeds,report,summary});
 if (require.main===module) runner.main(process.argv.slice(2)).catch(e=>{console.error(e);process.exitCode=1;});
-module.exports = {schedule,checkSeeds,selection,report,summary};
+module.exports = {schedule,checkSeeds,visibility,selection,report,summary};

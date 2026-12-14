@@ -42,14 +42,18 @@ function progress({jobs,config},rows) {
   return result;
 }
 
+function judgeTable(config,n,pairs) {
+  const wins = pairs.map(p=>p.wins);
+  const spread = (Math.max(...wins)-Math.min(...wins))/pairs[0].games;
+  const uniform = spread<=config.maxSpread;
+  return {n,pairs,spread,uniform,passed:uniform && pairs.every(p=>p.passed)};
+}
+
 function tableResults(config,rows) {
   const groups = [2,3,4].map(high=>({high,results:prior.adjacentResults(config,rows.filter(r=>r.job.high===high))}));
   return [2,3,4].map(n=>{
     const pairs = groups.map(({high,results})=>({high,...results[n]}));
-    const wins = pairs.map(p=>p.wins);
-    const spread = (Math.max(...wins)-Math.min(...wins))/pairs[0].games;
-    const uniform = spread<=config.maxSpread;
-    return {n,pairs,spread,uniform,passed:uniform && pairs.every(p=>p.passed)};
+    return judgeTable(config,n,pairs);
   });
 }
 
@@ -76,4 +80,4 @@ function summary(r) {
 const runner = createRunner({entry:module,worker:require.resolve("./game.cjs"),name:"ai-calibration",
   description:"三组相邻难度，共用 128 次洗牌，共 3456 局。",schedule,checkSeeds,report,summary});
 if (require.main===module) runner.main(process.argv.slice(2)).catch(e=>{console.error(e);process.exitCode=1;});
-module.exports = {schedule,checkSeeds,progress,tableResults,report,summary};
+module.exports = {schedule,checkSeeds,progress,judgeTable,tableResults,report,summary};

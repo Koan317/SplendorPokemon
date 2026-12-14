@@ -50,8 +50,8 @@ function riskGate(config) {
 }
 
 // Check prior seed lists and offline manifests without reading past outcomes
-// into the scoring policy. Ignore only this same schedule on resume.
-function checkSeeds(config, additional = []) {
+// into the scoring policy. Allow an exact, pinned parent for development extensions.
+function checkSeeds(config, additional = [], parentSignature = null) {
   const seeds = new Set(Object.values(config.seeds).flat());
   function visit(v) {
     if (Number.isSafeInteger(v)) assert.ok(!seeds.has(v>>>0),"Reused shuffle "+v);
@@ -83,6 +83,15 @@ function checkSeeds(config, additional = []) {
     if (!fs.existsSync(file)) continue;
     const saved = JSON.parse(fs.readFileSync(file));
     if (JSON.stringify(saved.spec?.config)===JSON.stringify(config)) continue;
+    // Rechecking the parent after the extension must also recognize this pairing.
+    const savedConfig = saved.spec?.config;
+    if (config.profile==="development" && savedConfig?.profile==="development" &&
+        ((parentSignature && saved.signature===parentSignature) ||
+          savedConfig.reference?.configSha256===hash(JSON.stringify(config)))) {
+      assert.equal(hash(JSON.stringify(saved.spec)),saved.signature);
+      assert.deepEqual(saved.spec.config.seeds,config.seeds);
+      continue;
+    }
     visit(saved);
     manifests++;
   }
@@ -121,10 +130,10 @@ function report({jobs,config},rows) {
   return result;
 }
 
-function adjacentResults(config,rows) {
+function adjacentResults(config,rows,sizes=[2,3,4]) {
   const mean = values=>values.reduce((a,b)=>a+b,0)/values.length;
   const adjacent = {};
-  for (const n of [2,3,4]) {
+  for (const n of sizes) {
     const group = rows.filter(r=>r.job.n===n);
     assert.equal(group.length,n*config.seeds.adjacent.length);
     const wins = line=>Number(line.on.winner===line.job.seat);
