@@ -24,7 +24,7 @@ function checkSeeds(config) {
     prior.adjacentSchedule(false).config.seeds,prior.adjacentSchedule(true).config.seeds]);
 }
 
-function report({jobs,config},rows) {
+function progress({jobs,config},rows) {
   let prev = -1;
   for (const {job} of rows) {
     assert.ok(job.index>prev && jobs[job.index]);
@@ -39,15 +39,24 @@ function report({jobs,config},rows) {
   result.performance = {steps:ms.length,p50p95p99Ms:[.5,.95,.99].map(q=>ms[Math.ceil(ms.length*q)-1]),
     maxProcessRssKiB:Math.max(...rows.map(r=>r.peakRssKiB)),maxMoves:Math.max(...rows.map(r=>r.on.moves.length)),
     fallbacks:0,illegal:0};
-  if (config.profile==="smoke") return result;
+  return result;
+}
+
+function tableResults(config,rows) {
   const groups = [2,3,4].map(high=>({high,results:prior.adjacentResults(config,rows.filter(r=>r.job.high===high))}));
-  result.tables = [2,3,4].map(n=>{
+  return [2,3,4].map(n=>{
     const pairs = groups.map(({high,results})=>({high,...results[n]}));
     const wins = pairs.map(p=>p.wins);
     const spread = (Math.max(...wins)-Math.min(...wins))/pairs[0].games;
     const uniform = spread<=config.maxSpread;
     return {n,pairs,spread,uniform,passed:uniform && pairs.every(p=>p.passed)};
   });
+}
+
+function report(stage,rows) {
+  const result = progress(stage,rows);
+  if (result.status!=="complete" || result.profile==="smoke") return result;
+  result.tables = tableResults(stage.config,rows);
   result.quality = result.tables.every(t=>t.passed) ? "PASS" : "FAIL";
   return result;
 }
@@ -67,4 +76,4 @@ function summary(r) {
 const runner = createRunner({entry:module,worker:require.resolve("./game.cjs"),name:"ai-calibration",
   description:"三组相邻难度，共用 128 次洗牌，共 3456 局。",schedule,checkSeeds,report,summary});
 if (require.main===module) runner.main(process.argv.slice(2)).catch(e=>{console.error(e);process.exitCode=1;});
-module.exports = {schedule,checkSeeds,report,summary};
+module.exports = {schedule,checkSeeds,progress,tableResults,report,summary};

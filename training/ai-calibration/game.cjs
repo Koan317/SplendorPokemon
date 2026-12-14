@@ -9,15 +9,15 @@ for (const [key,file] of Object.entries(paths[3])) {
   if (key!=="cards") models[key] = require("../../"+file);
 }
 
-// Use the default runtime for all seats. Times include observation and rule execution.
-async function evaluate(job) {
+// Default to the published runtime. Development can inject a candidate scorer.
+async function evaluate(job,scorer) {
   const {n,seed,high,seat} = job;
   const levels = Array(n).fill(high-2);
   levels[seat] = high-1;
   const board = sim.createSimulation(n,seed);
   const moves = [], ms = [];
   let start = performance.now();
-  const result = await sim.runSimulation(board,{levels,maxActions,onDecision(input,decision) {
+  const result = await sim.runSimulation(board,{levels,maxActions,scorer,onDecision(input,decision) {
     const now = performance.now();
     assert.equal(input.difficulty,levels[input.observation.seat]);
     if (input.difficulty===0) {
@@ -48,4 +48,4 @@ if (require.main===module && parentPort) parentPort.on("message",async job=>{
   try { parentPort.postMessage({row:await evaluate(job)}); }
   catch (error) { parentPort.postMessage({error:error.stack}); }
 });
-module.exports = {models,maxActions,validate};
+module.exports = {models,maxActions,evaluate,validate};
