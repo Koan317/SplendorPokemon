@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const {hash} = require("../l4-oracle/protocol.cjs");
+const {hash} = require("../acceptance-io.cjs");
 const {createRunner} = require("../acceptance-runner.cjs");
 const prior = require("../l4-acceptance/protocol.cjs");
 const calibration = require("../ai-calibration/run.cjs");

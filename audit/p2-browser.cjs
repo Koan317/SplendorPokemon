@@ -6,6 +6,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { execFile } = require("node:child_process");
 const { promisify } = require("node:util");
+const { pathToFileURL } = require("node:url");
 const sim = require("../game.simulation.cjs");
 const root = path.resolve(__dirname, "..");
 
@@ -215,7 +216,8 @@ async function main() {
     sim.applyGameAction(g,id);
     expected.push(snapshot(g));
   }
-  const html = fs.readFileSync(path.join(root,"index.html"),"utf8");
+  const release = process.argv[2]==="--release" ? path.resolve(process.argv[3]) : null;
+  const html = fs.readFileSync(path.join(release || root,"index.html"),"utf8");
   const modelCases = [];
   for (const [level,n] of [[1,2],[2,2],[2,3],[2,4],[3,4]]) {
     const board = sim.createSimulation(n,30000);
@@ -237,9 +239,10 @@ async function main() {
   const fullGame = {start,moves:board.history.map(e=>e.id),end:snapshot(board),winner:result.winner};
   const script = snapshot.toString() + "\n(" + browserScenario.toString() + ")(" + fixture + "," +
     JSON.stringify(expected) + "," + JSON.stringify(modelCases) + ","+JSON.stringify(fullGame)+");";
-  const page = html.replace("</body>", '<script src="/probe.js"></script></body>');
+  const page = html.replace("</body>", '<script src="probe.js"></script></body>');
   const assets = new Set([...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]));
   for (const card of Object.values(require("../cards.json")).flat()) assets.add(card.src);
+  for (const [,file] of fs.readFileSync(path.join(root,"styles.css"),"utf8").matchAll(/url\(['"]?([^'")]+)['"]?\)/g)) assets.add(file);
   for (const file of fs.readdirSync(path.join(root,"token_image"))) assets.add("token_image/"+file);
   for (const file of ["cards.json","trainers.json","styles.css"]) assets.add(file);
   for (const paths of Object.values(sim.publishedModelPaths)) {
@@ -258,16 +261,29 @@ async function main() {
   const temp = path.resolve(os.tmpdir());
   const profile = fs.mkdtempSync(path.join(temp, "splendor-p2-"));
   try {
-    await new Promise(resolve => server.listen(0,"127.0.0.1",resolve));
     const chrome = process.env.CHROME_PATH || "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
-    const { stdout } = await promisify(execFile)(chrome, ["--headless","--disable-gpu","--disable-extensions",
-      "--disable-background-networking","--no-first-run","--user-data-dir="+profile,"--virtual-time-budget=300000",
-      "--dump-dom","http://127.0.0.1:"+server.address().port+"/index.html"], { timeout:60000, maxBuffer:4e6 });
+    const browse = (url,ms)=>promisify(execFile)(chrome, ["--headless","--disable-gpu","--disable-extensions",
+      "--disable-background-networking","--no-first-run","--user-data-dir="+profile,"--virtual-time-budget="+ms,
+      "--dump-dom",url], {timeout:60000,maxBuffer:4e6});
+    let url;
+    if (release) {
+      // Check the unmodified ZIP entry first. Run the fixture on a sibling page in the disposable extraction.
+      const local = file=>pathToFileURL(path.join(release,file)).href;
+      const initial = await browse(local("index.html"),2000);
+      assert.match(initial.stdout,/id="playerCountModal" class="modal"/);
+      fs.writeFileSync(path.join(release,"probe.js"),script,{flag:"wx"});
+      fs.writeFileSync(path.join(release,"probe.html"),page,{flag:"wx"});
+      url = local("probe.html");
+    } else {
+      await new Promise(resolve => server.listen(0,"127.0.0.1",resolve));
+      url = "http://127.0.0.1:"+server.address().port+"/index.html";
+    }
+    const {stdout} = await browse(url,300000);
     assert.equal(stdout.match(/<body[^>]*data-p2="([^"]*)"/)?.[1], "PASS");
     console.log("PASS | Chrome: 2/3/4 seats, art, dialogs, storage failures, seven engine transitions, victory restore, stale AI, legacy L5 to L4 handoff, P0-04 and " +
       modelCases.length + " published model handoff(s), full game parity over "+fullGame.moves.length+" actions.");
   } finally {
-    server.close();
+    if (server.listening) server.close();
     if (path.dirname(profile) === temp && path.basename(profile).startsWith("splendor-p2-")) {
       fs.rmSync(profile,{recursive:true,force:true,maxRetries:3});
     }

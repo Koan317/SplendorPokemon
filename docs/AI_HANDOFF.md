@@ -1,6 +1,18 @@
 # SplendorPokemon 项目交接 · 2026-12-14
 
-**阶段 4 已按现行要求通过，v2 已接入。阶段 5 全项目回归（P7）通过。** [L4 验收及接入](AI_P5_L4_ACCEPTANCE.md)完成。用户已取消 L5（阶段 3 / P6）。阶段 6 清理发布尚未开始。当前标准见[技术方案第 10–11 节](AI_REFACTOR_PLAN.md#10-分阶段重构任务与门禁)。
+**阶段 4 已按现行要求通过，v2 已接入。阶段 5 全项目回归（P7）通过。** [L4 验收及接入](AI_P5_L4_ACCEPTANCE.md)完成。用户已取消 L5（阶段 3 / P6）。[阶段 6 清理与本地发布](../README.md)已完成。当前标准见[技术方案第 10–11 节](AI_REFACTOR_PLAN.md#10-分阶段重构任务与门禁)。
+
+## 阶段 6 · 本地交付记录
+
+2026-12-14 完成。清理前版本为 [f72a7a8](https://github.com/Koan317/SplendorPokemon/tree/f72a7a8a28403c7ed8c8a71cbf6aec47853567ef)。本机 `archives/SplendorPokemon-f72a7a8.zip` 保存 555 个跟踪文件，已核验提交号、数量和 ZIP 校验码。44 个离线结果目录原样保留。历史研究、协议和旧报告的复现请使用各批原提交与对应的本机回传。
+
+从当前分支移出 263 个旧文件，含冻结的 L6、路径和搜索实验、旧启发式评分器及 25 份历史文档。验收工具的读写、锁和工作线程已分离到 [acceptance-io.cjs](../training/acceptance-io.cjs)。原 P2 过渡评分测试改为直接检查三种人数下正式 L2～L4 全动作评分。保留 P2～P7 正式功能回归、训练依赖、各档模型和验收证据，未更改游戏规则或模型权重。
+
+[构建与复核](../tools/release.py)使用 Python 3.11。生成的 `dist/SplendorPokemon.zip` 含 105 个文件，112,219,898 字节。SHA-256 为 `0a7ede8c2eaff33dee2b25efd2ec6501354a0c0ee9dfb013be6aeb2b8bca4d6b`。输出及清理前快照保存在本机，不提交二进制归档。
+
+- 92 项工程回归通过。P4 源码指纹从 `d5107bfe` 变为 `b480f0b2`。逐文件对照仅有 `game.data.js` 的加载方式变化，建牌逻辑未变。保留训练记录和种子 20000 的原始观测、合法动作及终局标签摘要测试。v2 原包按现行要求复核通过。未重跑正式实验。
+- Chrome 的源码 HTTP 回归与解压后的离线回归均通过。先打开原始发布入口确认人数弹窗，再在临时副本加载测试脚本。四档 AI 共 176 个动作，选项、棋盘终态和赢家与 Node 一致。实际解压内容逐文件比对通过。
+- 本机服务在 127.0.0.1 监听，沿用 `http://localhost:8000/index.html`。验证资源读取、开发目录不可见与服务退出。直开文件和 HTTP 的存档不互通。未测试其他浏览器，未上传公开发行包。
 
 ## 阶段 5 · P7 回归记录
 
@@ -25,7 +37,7 @@ node audit/p2-browser.cjs
 node audit/ai-calibration-v2.cjs
 ```
 
-最后一条只读取原 v2 归档。阶段 6 需保留两份正式评分脚本及模型依赖，尤其是 `training/l3-adjust/candidate.js` 和 `training/l4-acceptance/candidate.js`。清理后复查发布构建的启动和完整对局。本轮未验证其他浏览器或发布包。
+最后一条只读取原 v2 归档。阶段 6 已保留两份正式评分脚本及模型依赖，包括 `training/l3-adjust/candidate.js` 和 `training/l4-acceptance/candidate.js`。发布包启动与整局结果见阶段 6 记录。
 
 ## 阶段 4 · 现行裁定与接入
 
@@ -133,7 +145,7 @@ node audit/ai-calibration-v2.cjs
 
 ## 范围
 
-- 玩家可选 L1～L4，最高为进阶。旧存档的“大师”座位按进阶恢复，重新保存时写入 L4。L6 冻结在 `679dd7e`，只作离线参考。[历史实验和证据](archive/AI_P5_RESEARCH.md)已归档，不再单设 AI 理论研究、强化 L6 或试验扩容。优先复用现有代码、模型、数据和工具，达到产品验收目标即停。
+- 玩家可选 L1～L4，最高为进阶。旧存档的“大师”座位按进阶恢复，重新保存时写入 L4。L6 冻结在 `679dd7e`，只作离线参考。[历史实验和证据](https://github.com/Koan317/SplendorPokemon/blob/f72a7a8a28403c7ed8c8a71cbf6aec47853567ef/docs/archive/AI_P5_RESEARCH.md)已归档，不再单设 AI 理论研究、强化 L6 或试验扩容。优先复用现有代码、模型、数据和工具，达到产品验收目标即停。
 - P0–P4 已有阶段证据。[L1](AI_P3_BASELINE.md) 纯 if-else，按稳定顺序取首个合法项，忽略对手。[L2](AI_P4_BASELINE.md) 看公开市场，[L3](AI_P4_L3_RETRAIN.md) 增加对手公开信息。L2～L4 对全部合法动作给出有限建议值，完全同分取前。
 - L4 只按公开信息推断未知牌。自身估计胜率唯一最优时直接选它，完全并列最优时才考虑干扰。目标按预计胜率、再按正式排名确定。保留[已确认规则与异常合同](AI_P1_DECISIONS.md)。
 - [正式评分入口](../game.policy.js)已接入 L2～L4。发布须保留 `training/l4-acceptance/candidate.js`、模型路径及公共卡库。所有正式训练、筛选与评测均由用户本机完全离线启动。

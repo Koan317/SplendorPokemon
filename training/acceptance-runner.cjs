@@ -2,9 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs"), path = require("node:path"), os = require("node:os");
 const {execFileSync} = require("node:child_process");
 const {gzipSync,gunzipSync} = require("node:zlib");
-const {root,options,hash} = require("./l4-oracle/protocol.cjs");
-const {atomic,lock} = require("./l4-oracle/run.cjs");
-const {runJobs} = require("./l4-oracle/workers.cjs");
+const {root,options,hash,atomic,lock,runJobs} = require("./acceptance-io.cjs");
 const digest = value=>hash(JSON.stringify(value));
 const json = value=>JSON.stringify(value,null,2)+"\n";
 

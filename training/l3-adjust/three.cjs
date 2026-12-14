@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs"), path = require("node:path");
-const {root,hash} = require("../l4-oracle/protocol.cjs");
+const {root,hash} = require("../acceptance-io.cjs");
 const {createRunner} = require("../acceptance-runner.cjs");
 const {adjacentResults} = require("../l4-acceptance/protocol.cjs");
 const {progress,judgeTable} = require("../ai-calibration/run.cjs");

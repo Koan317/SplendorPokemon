@@ -146,12 +146,13 @@ test("T05/T06 | fixed seed replay, independent state copies and round-balanced v
   }
 });
 
-test("P2 browser policy adapter | intermediate scores cover every action at own visibility", async () => {
+test("P2 browser policy adapter | published scores cover every action at own visibility", async () => {
+  const score = sim.createGameScorer(sim.publishedModelPaths,file=>require("../"+file));
   for (const n of [2,3,4]) {
     const g = sim.createSimulation(n,317);
     for (let d=1; d<4; d++) {
       const {input} = sim.prepareDecision(g,d);
-      const scores = sim.scoreLegacyActions(input);
+      const scores = await score(input);
       assert.equal(scores.length, input.actions.length);
       assert.equal((await sim.scoreDecision(input, () => scores)).reason, "scored");
     }

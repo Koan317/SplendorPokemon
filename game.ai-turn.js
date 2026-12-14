@@ -3,9 +3,7 @@ let activeAiDecision = null;
 let lastAiDecision = null;
 const scoreBrowserAction = createGameScorer(PUBLISHED_MODEL_PATHS, async file => {
   if (file === "cards.json") return loadCardLibrary();
-  const response = await fetch(file, {signal: AbortSignal.timeout(5000)});
-  if (!response.ok) throw new Error("Model unavailable: " + response.status);
-  return response.json();
+  return loadGameJson(file, {signal: AbortSignal.timeout(5000)});
 });
 function cancelAiDecision() {
   activeAiDecision?.abort();

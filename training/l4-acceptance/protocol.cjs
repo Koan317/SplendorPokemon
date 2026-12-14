@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs"), path = require("node:path");
-const {root,hash} = require("../l4-oracle/protocol.cjs");
+const {root,hash} = require("../acceptance-io.cjs");
 const {interval} = require("../../audit/seed-interval.cjs");
 const {maxActions,models} = require("./game.cjs");
 const reference = require("./v3-reference.json");

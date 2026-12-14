@@ -6,15 +6,21 @@ let lastLoadError = null;
 let trainersPromise = null;
 let trainersData = null;
 
+// The portable build embeds only the published JSON assets for file:// play.
+async function loadGameJson(file, options){
+  const bundled = globalThis.SPLENDOR_ASSETS;
+  if (bundled) {
+    if (!Object.hasOwn(bundled,file)) throw new Error("缺少游戏数据 " + file);
+    return bundled[file];
+  }
+  const response = await fetch(file,options);
+  if (!response.ok) throw new Error(file + " 加载失败（" + response.status + "）");
+  return response.json();
+}
+
 function loadCardLibrary(){
   if (!cardLibraryPromise){
-    const url = new URL("cards.json", window.location.href).toString();
-
-    cardLibraryPromise = fetch(url, { cache: "no-store", headers: { "Accept": "application/json" } })
-      .then(res => {
-        if (!res.ok) throw new Error(`cards.json 加载失败（${res.status}）`);
-        return res.json();
-      })
+    cardLibraryPromise = loadGameJson("cards.json", { cache: "no-store" })
       .catch(err => {
         // 失败后允许重新尝试加载
         cardLibraryPromise = null;
@@ -35,16 +41,7 @@ function loadCardLibrary(){
 
 function loadTrainers(){
   if (!trainersPromise){
-    const url = new URL("trainers.json", window.location.href).toString();
-
-    trainersPromise = fetch(url, {
-      cache: "no-store",
-      headers: { "Accept": "application/json" }
-    })
-    .then(res => {
-      if (!res.ok) throw new Error(`trainers.json 加载失败（${res.status}）`);
-      return res.json();
-    })
+    trainersPromise = loadGameJson("trainers.json", {cache:"no-store"})
     .then(data => {
       trainersData = data;
       return data;

@@ -1,5 +1,5 @@
 const assert = require("node:assert/strict");
-const {hash} = require("../l4-oracle/protocol.cjs");
+const {hash} = require("../acceptance-io.cjs");
 const {createRunner} = require("../acceptance-runner.cjs");
 const {interval} = require("../../audit/seed-interval.cjs");
 const {samples,maxActions:predictionLimit} = require("../p4-data.cjs");

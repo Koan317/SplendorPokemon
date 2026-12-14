@@ -1,6 +1,6 @@
 # AI 重构技术方案
 
-**2026-12-14 · [阶段 2（P5）](AI_P5_L4_ACCEPTANCE.md)和[阶段 4 四档标定](AI_HANDOFF.md)完成。按用户确认的 20 个百分点上限接受 v2，已接入 L3。[阶段 5（P7）回归通过](AI_HANDOFF.md#阶段-5--p7-回归记录)，阶段 6 清理与发布待开展。** [v3 回传核验与复盘](AI_P5_L4_ACCEPTANCE.md#v3-回传核验与复盘) · [历史研究归档](archive/AI_P5_RESEARCH.md)
+**2026-12-14 · [阶段 2（P5）](AI_P5_L4_ACCEPTANCE.md)和[阶段 4 四档标定](AI_HANDOFF.md)完成。按用户确认的 20 个百分点上限接受 v2，已接入 L3。[阶段 5（P7）回归通过](AI_HANDOFF.md#阶段-5--p7-回归记录)，[阶段 6 已完成本地发布与验收](../README.md)。** [v3 回传核验与复盘](AI_P5_L4_ACCEPTANCE.md#v3-回传核验与复盘) · [历史研究归档](https://github.com/Koan317/SplendorPokemon/blob/f72a7a8a28403c7ed8c8a71cbf6aec47853567ef/docs/archive/AI_P5_RESEARCH.md)
 
 用户已取消 L5，正式难度为入门、简单、标准、进阶（L1～L4）。L4 为最高档，旧存档的“大师”座位按“进阶”恢复。目标是交付四档正式 AI，难度递进合理、功能完整、运行稳定，代码和文档整洁。P0–P4 的既有成果继续使用。第 10 节规定剩余工作顺序，第 11 节规定当前验收标准。旧实验保留原裁定。
 
@@ -161,7 +161,7 @@ return GuardedInterferenceScores(V, P)
 
 # 9. 现有代码核验清单
 
-2026-12-08 已完成 P0 仓库内审计。下列清单保留初始核验范围。各项的源码位置、运行证据、已复现缺陷与剩余验证见 [P0 审计记录](AI_P0_AUDIT.md)，固定局面见 [P0 基线脚本](../audit/p0-baseline.cjs)。当前验收范围以第 10–11 节为准。
+2026-12-08 已完成 P0 仓库内审计。下列清单保留初始核验范围。各项的源码位置、运行证据、已复现缺陷与剩余验证见 [P0 审计记录](AI_P0_AUDIT.md)，固定局面见 [P0 基线脚本](https://github.com/Koan317/SplendorPokemon/blob/f72a7a8a28403c7ed8c8a71cbf6aec47853567ef/audit/p0-baseline.cjs)。当前验收范围以第 10–11 节为准。
 
 仓库参考：[Koan317/SplendorPokemon](https://github.com/Koan317/SplendorPokemon)。文档建立前的 main 基线为 `55b90f075276b17273f4fa7ab674d48330fd9f91`。已确认根目录存在 JavaScript 游戏模块（包括 `game.ai.js`、`game.rules.js`、`game.actions.js`、`game.state.js`、`game.endgame.js`）；仅确认文件存在，未验证其实现或行为。P0 需要重新记录实际审计时的提交哈希、技术栈、运行命令和可复现故障。逐项输出文件/符号、证据行、测试结果及处置建议。
 
@@ -190,7 +190,7 @@ return GuardedInterferenceScores(V, P)
 | 5 全项目回归（P7 验收） | 检查规则、UI、四档 AI、异常处理、运行性能与完整对局 | 正式功能全部验收通过，保留可复查的结果 |
 | 6 清理与发布 | 核对运行和复现依赖，清理废弃代码、实验文件及冗余文档，完善正式文档和发布构建 | 保留必要证据，发布构建通过启动及完整对局复查，项目可交付 |
 
-每阶段对照完成标准停止。未达标只处理对应缺口，不自动增加研究轮次。阶段 2 验收 L4 后，阶段 4 同时检验三组。阶段 5 完成 P7 整体验收，清理与发布留至阶段 6。L2～L4 使用正式模型路径，旧启发式评分器仅供历史回归。
+每阶段对照完成标准停止。未达标只处理对应缺口，不自动增加研究轮次。阶段 2 验收 L4 后，阶段 4 同时检验三组。阶段 5 完成 P7 整体验收，清理与发布留至阶段 6。L2～L4 使用正式模型路径，旧启发式评分器已移入清理前的历史版本。
 
 ## 原有 P0–P7 技术阶段对照
 
@@ -261,15 +261,15 @@ return GuardedInterferenceScores(V, P)
 
 ## 11.4 P5 离线 L6 双轨验收
 
-已归档。[查看原协议](archive/AI_P5_RESEARCH.md#114-p5-离线-l6-双轨验收)
+已归档。[查看原协议](https://github.com/Koan317/SplendorPokemon/blob/f72a7a8a28403c7ed8c8a71cbf6aec47853567ef/docs/archive/AI_P5_RESEARCH.md#114-p5-离线-l6-双轨验收)
 
 ## 11.5 P5 持续迭代自博弈
 
-已归档。[查看原协议](archive/AI_P5_RESEARCH.md#115-p5-持续迭代自博弈)
+已归档。[查看原协议](https://github.com/Koan317/SplendorPokemon/blob/f72a7a8a28403c7ed8c8a71cbf6aec47853567ef/docs/archive/AI_P5_RESEARCH.md#115-p5-持续迭代自博弈)
 
 ## 11.6 P5 先优化估值输入，再决定是否扩容
 
-已归档。[查看原协议](archive/AI_P5_RESEARCH.md#116-p5-先优化估值输入再决定是否扩容)
+已归档。[查看原协议](https://github.com/Koan317/SplendorPokemon/blob/f72a7a8a28403c7ed8c8a71cbf6aec47853567ef/docs/archive/AI_P5_RESEARCH.md#116-p5-先优化估值输入再决定是否扩容)
 
 # 12. P1 决策表
 
@@ -292,7 +292,7 @@ return GuardedInterferenceScores(V, P)
 
 P2 已统一浏览器与无界面规则入口，见 [P2 工程验收记录](AI_P2_ENGINE.md)。P3 已完成 L1 规则分支及 2–4 人完整对局验证，见 [P3 验收记录](AI_P3_BASELINE.md)。P4 已完成 L2/L3 的工程验证和独立质量验收，见 [P4 基线](AI_P4_BASELINE.md)及 [L3 成对续局复验](AI_P4_L3_RETRAIN.md)。L4 首次独立验收未通过。[P5 干扰对照及裁定](AI_P5_INTERFERENCE.md)
 
-[P5 历次实验与证据索引](archive/AI_P5_RESEARCH.md)已归档。阶段 2 的[固定 L4 候选](AI_P5_L4_ACCEPTANCE.md)复用[自身估值与成对排序](AI_P5_OWN_PAIRS.md)、[四人全候选网络](AI_P5_CAPACITY.md)及威胁模型。在最高自身胜率完全并列时，将未知补牌按同层公开剩余分布计入目标对手胜率。
+[P5 历次实验与证据索引](https://github.com/Koan317/SplendorPokemon/blob/f72a7a8a28403c7ed8c8a71cbf6aec47853567ef/docs/archive/AI_P5_RESEARCH.md)已归档。阶段 2 的[固定 L4 候选](AI_P5_L4_ACCEPTANCE.md)复用[自身估值与成对排序](AI_P5_OWN_PAIRS.md)、[四人全候选网络](AI_P5_CAPACITY.md)及威胁模型。在最高自身胜率完全并列时，将未知补牌按同层公开剩余分布计入目标对手胜率。
 
 [v1 回传](AI_P5_L4_ACCEPTANCE.md#v1-回传核验)核验 1,728/1,728 项。对 L3 胜率分别为 65.23%、55.73%、61.52%，三种人数均通过。干扰开启后自身 −0.52、目标 +1.82 个百分点，专项 FAIL。v2 只修正干扰判断，消除常量补牌预测的均值误差，且要求目标可见的即时最高奖杯净增量下降。工程测试 62/62 通过，游戏策略未变。
 
