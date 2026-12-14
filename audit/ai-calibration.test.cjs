@@ -5,6 +5,20 @@ const {execFileSync} = require("node:child_process");
 const {schedule,checkSeeds,report,summary} = require("../training/ai-calibration/run.cjs");
 const {validate} = require("../training/ai-calibration/game.cjs");
 
+test("current 20 percentage point limit uses unrounded wins and preserves individual gates",()=>{
+  const {maxSpread} = require("./ai-calibration-v2.cjs");
+  const {judgeTable} = require("../training/ai-calibration/run.cjs");
+  assert.equal(maxSpread,.20);
+  for (const games of [100,256,384,512]) {
+    const allowed = Math.floor(games*.20);
+    const check = (gap,passed=true)=>judgeTable({maxSpread},games/128,
+      [games,games-gap,games-1].map(wins=>({games,wins,passed}))).passed;
+    assert.equal(check(allowed),true);
+    assert.equal(check(allowed+1),false);
+    assert.equal(check(allowed,false),false);
+  }
+});
+
 test("three published matchups share every fresh shuffle and rotate every seat",()=>{
   const {jobs,config} = schedule(false);
   assert.equal(jobs.length,3456);
@@ -18,7 +32,7 @@ test("three published matchups share every fresh shuffle and rotate every seat",
   }
 });
 
-test("synthetic results require every floor, confidence bound and within-table spread",()=>{
+test("historical v1 protocol preserves its original floors, confidence bounds and 15 point limit",()=>{
   const stage = schedule(false);
   const rows = stage.jobs.map(job=>({job,on:{moves:["end"],ms:[1],winner:job.seat},peakRssKiB:1}));
   const result = ()=>report(stage,rows);

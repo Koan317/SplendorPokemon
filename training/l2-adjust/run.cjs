@@ -92,7 +92,7 @@ function summary(r) {
   return lines.join("\n")+"\n";
 }
 
-const runner = createRunner({entry:module,worker:require.resolve("./game.cjs"),name:"l2-adjust",
+const runner = createRunner({entry:module,worker:require.resolve("./game.cjs"),name:"l2-adjust",verifySources:three.verifySources,
   description:"仅开发筛选，48 次洗牌，共 4560 局。",schedule,checkSeeds,report,summary});
 if (require.main===module) runner.main(process.argv.slice(2)).catch(e=>{console.error(e);process.exitCode=1;});
 module.exports = {schedule,checkSeeds,report,summary,selection};

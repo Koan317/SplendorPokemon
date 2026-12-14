@@ -108,8 +108,17 @@ async function browserScenario(fixture, expected, modelCases) {
     verify(state.history.map(e => e.type).join(",") === "reserveMaster,end,return,end", "P0-04 actions");
     verify(lastAiDecision.seat === 1 && lastAiDecision.ruleId === "L1.end" &&
       lastAiDecision.actionId === "end", "L1 browser decision trace");
-    for (const {board, actionId} of modelCases) {
+    for (const {board, actionId, scores} of modelCases) {
       applySavePayload(board);
+      const {input} = prepareDecision(state,board.players[0].aiLevel);
+      const actual = await scoreBrowserAction(input);
+      verify(actual.length===scores.length,"published score count");
+      for (const [i,s] of scores.entries()) {
+        // Chrome and Node can differ in the last bits of Math.exp. The action ID below must match exactly.
+        verify(actual[i].id===s.id && Math.abs(actual[i].value-s.value)<=1e-14,
+          "published L"+(input.difficulty+1)+" n="+board.players.length+" "+s.id+" expected "+s.value+
+          " got "+actual[i].id+" "+actual[i].value);
+      }
       await waitFor(() => state.currentPlayerIndex === 1, "model handoff");
       verify(state.history[0].id === actionId && lastAiDecision.reason === "scored", "published policy");
     }
@@ -135,16 +144,16 @@ async function main() {
   }
   const html = fs.readFileSync(path.join(root,"index.html"),"utf8");
   const modelCases = [];
-  for (const [level, file] of Object.entries(sim.publishedModelPaths)) {
-    const board = sim.createSimulation(level==="3" ? 4 : 2,30000);
-    board.players[0].aiLevel = Number(level);
+  for (const [level,n] of [[1,2],[2,2],[2,3],[2,4],[3,4]]) {
+    const board = sim.createSimulation(n,30000);
+    board.players[0].aiLevel = level;
     board.players[1].aiLevel = -1;
-    const {input} = sim.prepareDecision(board,Number(level));
-    const policy = level==="3" ? require("../training/l4-acceptance/game.cjs").l4 :
-      sim.createValueScorer(require(path.join(root,file)),Number(level));
+    const {input} = sim.prepareDecision(board,level);
+    const policy = level===3 ? require("../training/l4-acceptance/game.cjs").l4 :
+      require("../training/l3-adjust/game.cjs").scorerFor({percent:({2:80,3:75,4:60})[n]});
     const decision = await sim.scoreDecision(input,policy);
     assert.equal(decision.reason,"scored");
-    modelCases.push({board, actionId: decision.action.id});
+    modelCases.push({board, actionId: decision.action.id, scores:await policy(input)});
   }
   const script = snapshot.toString() + "\n(" + browserScenario.toString() + ")(" + fixture + "," +
     JSON.stringify(expected) + "," + JSON.stringify(modelCases) + ");";

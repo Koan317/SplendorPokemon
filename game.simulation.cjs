@@ -9,8 +9,10 @@ for (const name of modules) {
   vm.runInContext(fs.readFileSync(file, "utf8"), context, { filename: file });
 }
 
-const l4Policy = path.join(__dirname,"training/l4-acceptance/candidate.js");
-vm.runInContext(fs.readFileSync(l4Policy,"utf8"),context,{filename:l4Policy});
+for (const policy of ["l3-adjust","l4-acceptance"]) {
+  const file = path.join(__dirname,"training",policy,"candidate.js");
+  vm.runInContext(fs.readFileSync(file,"utf8"),context,{filename:file});
+}
 const publishedModelPaths = vm.runInContext("PUBLISHED_MODEL_PATHS", context);
 const runtimeScorer = context.createGameScorer(publishedModelPaths, file => require(path.join(__dirname,file)));
 

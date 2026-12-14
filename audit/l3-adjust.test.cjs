@@ -33,11 +33,11 @@ test("mix only L3, respect each model's visibility and the first highest score",
   assert.throws(()=>score(sim.prepareDecision(board,1).input),/L3/);
 });
 
-test("control matches release, masked arm hides rivals and neither arm reads hidden order",async()=>{
+test("control matches the original model, masked arm hides rivals and neither arm reads hidden order",async()=>{
   const board = sim.createSimulation(4,817258);
   const input = sim.prepareDecision(board,2).input;
   const released = sim.createGameScorer(sim.publishedModelPaths,file=>require("../"+file));
-  assert.deepEqual(scorerFor({percent:0})(input),await released(input));
+  assert.deepEqual(scorerFor({percent:0})(input),sim.createValueScorer(models.l3,2)(input));
   const score = scorerFor({percent:40});
   const masked = scorerFor({percent:40,masked:true});
   assert.deepEqual(masked(input),score(sim.selfOnlyView(input)));
@@ -55,6 +55,32 @@ test("control matches release, masked arm hides rivals and neither arm reads hid
     const other = sim.prepareDecision(board,d).input;
     assert.deepEqual(await masked(other),await released(other));
   }
+});
+
+test("published L3 switches frozen v2 weights by table size, including after a failed L2 load",async()=>{
+  const paths = sim.publishedModelPaths;
+  let l2Loads = 0;
+  const score = sim.createGameScorer(paths,file=>{
+    if (file===paths[1] && ++l2Loads===1) throw Error("unavailable");
+    return require("../"+file);
+  });
+  const first = sim.prepareDecision(sim.createSimulation(2,317),2).input;
+  const fallback = await sim.decideGameAction(first,score);
+  assert.equal(fallback.reason,"policy-error");
+  assert.equal(fallback.action.id,first.actions[0].id);
+  for (const n of [2,3,4,2]) {
+    const b = sim.createSimulation(n,317);
+    sim.applyGameAction(b,"take2:0");
+    sim.applyGameAction(b,"end");
+    const input = sim.prepareDecision(b,2).input;
+    const expected = scorerFor({percent:({2:80,3:75,4:60})[n]})(input);
+    const [scores,simple] = await Promise.all([score(input),score(sim.prepareDecision(b,1).input)]);
+    assert.equal(JSON.stringify(scores),JSON.stringify(expected));
+    assert.deepEqual(simple,sim.createValueScorer(models.l2,1)(sim.prepareDecision(b,1).input));
+    for (const deck of Object.values(b.decks)) deck.reverse();
+    assert.deepEqual(await score(sim.prepareDecision(b,2).input),scores);
+  }
+  assert.equal(l2Loads,2);
 });
 
 test("fresh paired schedule, single L2 baseline and development-only selection",()=>{

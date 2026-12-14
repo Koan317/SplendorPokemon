@@ -13,12 +13,15 @@ function verifyReference(parent) {
   // Extracted from the verified first development archive, in its original seed order.
   assert.equal(digest(reference),"49be77a45ef3a9236aeb1809a3fa55ef08b80fd670157657c462630047068b33");
   assert.equal(digest(parent),reference.configSha256,"Original L3 schedule changed");
+  assert.deepEqual(Object.fromEntries(Object.entries(models).map(([k,v])=>[k,digest(v)])),reference.snapshots);
+}
+
+function verifySources() {
   const files = fs.readdirSync(root).filter(f=>/^game\..+\.(cjs|js)$/.test(f));
   files.push("cards.json","trainers.json","training/l3-adjust/candidate.js","training/l3-adjust/game.cjs",
     "training/l4-acceptance/candidate.js","training/ai-calibration/game.cjs");
   const sources = files.sort().map(f=>[f,hash(fs.readFileSync(path.join(root,f),"utf8").replace(/\r\n/g,"\n"))]);
   assert.equal(digest(sources),reference.policySha256,"Game or candidate differs from the original run");
-  assert.deepEqual(Object.fromEntries(Object.entries(models).map(([k,v])=>[k,digest(v)])),reference.snapshots);
 }
 
 function schedule(smoke) {
@@ -67,7 +70,7 @@ function summary(r) {
     "# L3 三人桌开发补测\n\n沿用首轮双人 80%、四人 60% 和三人 L2 对 L1 的 121/144。仅统计本次新增局数。\n");
 }
 
-const runner = createRunner({entry:module,worker:require.resolve("./game.cjs"),name:"l3-three",
+const runner = createRunner({entry:module,worker:require.resolve("./game.cjs"),name:"l3-three",verifySources,
   description:"只补测三人桌 65%、70%、75%，共 1296 局。",schedule,checkSeeds,report,summary});
 if (require.main===module) runner.main(process.argv.slice(2)).catch(e=>{console.error(e);process.exitCode=1;});
-module.exports = {schedule,checkSeeds,report,summary};
+module.exports = {schedule,checkSeeds,report,summary,verifySources};

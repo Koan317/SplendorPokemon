@@ -13,7 +13,7 @@ const {scorerFor} = require("./game.cjs");
 const percentBySize = Object.freeze({2:80,3:75,4:60});
 
 function schedule(smoke) {
-  // Check that the engine, policy sources and all six models still match development.
+  // Check the schedule and model snapshots. Full runs also verify the original sources.
   extension.schedule(false);
   const {floor,maxSpread,bootstrap,maxActions} = calibration.schedule(true).config;
   const profile = smoke ? "smoke" : "formal", jobs = [];
@@ -116,7 +116,7 @@ function summary(r) {
   return lines.join("\n");
 }
 
-const runner = createRunner({entry:module,worker:require.resolve("./formal-game.cjs"),name:"ai-calibration",
+const runner = createRunner({entry:module,worker:require.resolve("./formal-game.cjs"),name:"ai-calibration",verifySources:extension.verifySources,
   description:"冻结 L3 后复验，3456 局标定、576 局屏蔽对照、192 局预测复核。",schedule,checkSeeds,report,summary});
 if (require.main===module) runner.main(process.argv.slice(2)).catch(e=>{console.error(e);process.exitCode=1;});
 module.exports = {schedule,checkSeeds,report,summary,gates,visibilityReport};

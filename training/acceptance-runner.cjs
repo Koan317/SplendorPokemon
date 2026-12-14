@@ -9,7 +9,7 @@ const digest = value=>hash(JSON.stringify(value));
 const json = value=>JSON.stringify(value,null,2)+"\n";
 
 // Share checkpoints, evidence packaging and replay across offline acceptance stages.
-function createRunner({entry,worker,name,description,schedule,checkSeeds,report,summary,preflight}) {
+function createRunner({entry,worker,name,description,schedule,checkSeeds,report,summary,preflight,verifySources}) {
   const {models,validate} = require(worker);
 
   function identity(config) {
@@ -20,6 +20,7 @@ function createRunner({entry,worker,name,description,schedule,checkSeeds,report,
       for (const child of m.children) visit(child);
     }
     visit(entry);
+    files.add(path.join(root,"training/l3-adjust/candidate.js"));
     files.add(path.join(root,"training/l4-acceptance/candidate.js"));
     // The simulator loads classic scripts outside the CommonJS module graph.
     for (const file of fs.readdirSync(root)) {
@@ -136,6 +137,8 @@ function createRunner({entry,worker,name,description,schedule,checkSeeds,report,
       " [--workers N] [--max-jobs N] [--hours H] [--out DIR]\n"+description+"Ctrl+C 暂停，原命令恢复。");
     assert.ok(full!==opt.smoke,"请选择 --full 或 --smoke");
     assert.ok(opt.workers<=24 && (opt.hours===Infinity || opt.hours*3600000<2**31));
+    // Historical full runs require the original runtime. Smoke runs use the current build.
+    if (full) verifySources?.();
     const stage = schedule(opt.smoke);
     if (!args.some(a=>a==="--out" || a.startsWith("--out="))) {
       opt.out = path.join(root,"offline-results",name+"-"+stage.config.profile+"-v"+stage.config.version);
