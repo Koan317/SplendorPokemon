@@ -309,23 +309,23 @@ body {
 }
 
     .card-back.level-1-back {
-        background-image: url('card_image/level_1.png');
+        background-image: url('assets/cards/level_1.png');
     }
 
     .card-back.level-2-back {
-        background-image: url('card_image/level_2.png');
+        background-image: url('assets/cards/level_2.png');
     }
 
     .card-back.level-3-back {
-        background-image: url('card_image/level_3.png');
+        background-image: url('assets/cards/level_3.png');
     }
 
     .card-back.rare-back {
-        background-image: url('card_image/rare.png');
+        background-image: url('assets/cards/rare.png');
     }
 
     .card-back.legend-back {
-        background-image: url('card_image/legend.png');
+        background-image: url('assets/cards/legend.png');
     }
 
 .deck-indicator {

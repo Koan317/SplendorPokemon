@@ -1,7 +1,7 @@
 璀璨宝石 · SplendorPokemon
 
 开始游戏
-请完整解压压缩包，用新版 Chrome 打开 index.html。请保留旁边的 game.js、styles.css 和两个图片目录。无需安装 Python、Node.js 或下载模型。
+请完整解压压缩包，用新版 Chrome 打开 index.html。请保留旁边的 game.js、styles.css 和 assets 资源目录。无需安装 Python、Node.js 或下载模型。
 
 选择 2～4 人。第一位为真人，其他座位可选入门、简单、标准或进阶。选择“关闭”即可由真人在同一设备上接管该座位。建议初次游玩选入门或简单。
 

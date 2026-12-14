@@ -32,7 +32,7 @@ def release_files():
     css = text("styles.css")
     scripts = list(re.finditer(r'<script src="([^"]+)"></script>', html))
     names = [s[1] for s in scripts]
-    if not names or names[-1] != "game.startup.js" or len(set(names)) != len(names):
+    if not names or names[-1] != "src/ui/startup.js" or len(set(names)) != len(names):
         raise ValueError("Check browser script order and duplicates")
     # Keep the source page's order. Refuse to silently discard markup between scripts.
     block = html[scripts[0].start():scripts[-1].end()]
@@ -41,10 +41,10 @@ def release_files():
     if block.strip():
         raise ValueError("Unexpected content in browser script block")
     entry = html[:scripts[0].start()] + '<script src="game.js"></script>' + html[scripts[-1].end():]
-    models = re.findall(r'"(training/[^"]+\.json)"', text("game.policy.js"))
+    models = re.findall(r'"(models/[^"]+\.json)"', text("src/ai/policy.js"))
     if len(set(models)) != 6:
         raise ValueError("Expected the six accepted AI models")
-    assets = {f: json.loads(text(f)) for f in ["cards.json", "trainers.json", *models]}
+    assets = {f: json.loads(text(f)) for f in ["assets/data/cards.json", "assets/data/trainers.json", *models]}
     data = json.dumps(assets, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
     code = "globalThis.SPLENDOR_ASSETS=" + data + ";\n"
     code += "\n;\n".join(f"// {name}\n{text(name)}" for name in names)
@@ -53,8 +53,8 @@ def release_files():
     yield "game.js", code.encode()
     yield "README.txt", text("docs/PLAY.txt").encode("utf-8-sig")
 
-    cards = {card["src"] for deck in assets["cards.json"].values() for card in deck}
-    tokens = set(re.findall(r'"(token_image/[^"]+\.png)"', text("game.constants.js")))
+    cards = {card["src"] for deck in assets["assets/data/cards.json"].values() for card in deck}
+    tokens = set(re.findall(r'"(assets/tokens/[^"]+\.png)"', text("src/core/constants.js")))
     backs = set(re.findall(r"""url\(['"]?([^'")]+)['"]?\)""", css))
     if (len(cards), len(tokens), len(backs)) != (90, 6, 5):
         raise ValueError("Check card faces, token art and card backs")
@@ -101,7 +101,7 @@ def check():
         if archive.namelist() != expected:
             raise ValueError("Unexpected archive members")
         print(f"Verified {len(expected)} files, SHA-256 {digest}", flush=True)
-        subprocess.run(["node", "audit/p2-browser.cjs", "--release", str(Path(temp) / NAME)],
+        subprocess.run(["node", "tests/browser.cjs", "--release", str(Path(temp) / NAME)],
                        cwd=ROOT, check=True)
 
 

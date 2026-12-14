@@ -23,34 +23,30 @@
 
 ## 构建和验证
 
-构建仅使用 Python 标准库。测试使用 Node.js、Chrome 和系统的 tar。已验证 Windows、Python 3.11、Node.js 26.15 和 Chrome 159。可通过 `CHROME_PATH` 指定浏览器可执行文件。
+构建仅使用 Python 标准库。测试使用 Node.js 和 Chrome，复核历史标定还需系统的 tar。已验证 Windows、Python 3.11、Node.js 26.15 和 Chrome 159。可通过 `CHROME_PATH` 指定浏览器可执行文件。
 
 ```powershell
 python tools/release.py
 python tools/release.py --check
-node audit/p2-browser.cjs
-$tests = Get-ChildItem audit -Filter '*.test.cjs' | Select-Object -ExpandProperty FullName
+node tests/browser.cjs
+$tests = Get-ChildItem tests -Filter '*.test.cjs' | Select-Object -ExpandProperty FullName
 node --test $tests
 ```
 
 - 构建生成 `dist/SplendorPokemon.zip` 及同名 `.sha256` 校验文件。发布包只含游戏页面、样式、脚本、101 张图片及玩家说明。卡牌、训练家和六个正式模型随脚本加载。
 - `--check` 核对摘要和每个文件，在临时目录解压后用独立的 Chrome 配置验证离线启动、页面交互、故障恢复及完整四人对局。源码 HTTP 回归使用同一组对局与操作。
-- 如保留了本机 `archives/offline-returns.zip`，可执行 `node audit/ai-calibration-v2.cjs` 直接复查 v2 实力裁定。也支持原目录的回传包。常规测试、构建和游玩无需此归档。
 
-## 维护与归档
+## 项目结构
 
-| 路径 | 用途 |
+| 目录 | 内容 |
 |---|---|
-| `index.html`、`game.*.js`、`styles.css` | 浏览器入口、共享规则、界面与策略加载 |
-| `game.simulation.cjs`、`audit/` | 无界面对局、回放、工程与验收检查 |
-| `training/` | 正式模型、L3 和 L4 评分脚本、训练和验收工具 |
-| `tools/release.py` | 离线打包、校验和本机预览 |
-| `archives/`、`dist/` | 本机源码快照和最终回传归档、发布包及校验文件，均不纳入 Git |
+| [src/core](src/core) | 对局状态、规则引擎、结算和存档 |
+| [src/ai](src/ai) | 视野过滤、四档决策和[模型加载](src/ai/policy.js) |
+| [src/ui](src/ui) | 操作、渲染、动画和 AI 回合调度 |
+| [assets](assets) | 卡图、标记、卡牌与训练家数据 |
+| [models](models) | 六个正式模型 |
+| [tests](tests) | 规则、AI、完整对局和浏览器回归 |
+| [tools](tools) | 本机预览、打包和验包 |
+| [docs](docs) | [游玩规则](docs/PLAY.txt)、[AI 设计与验收标准](docs/AI_REFACTOR_PLAN.md)、[交付记录和历史归档](docs/AI_HANDOFF.md) |
 
-正式模型路径见 [game.policy.js](game.policy.js)。[L3](training/l3-adjust/candidate.js) 和 [L4](training/l4-acceptance/candidate.js) 评分脚本同样属于运行依赖。不要直接用未验收的训练输出覆盖正式模型。
-
-训练样本、断点和批量对局报告已从工作目录清除。常规回归使用[精简样例](audit/regression-fixtures.json)和原始样本摘要。部分历史训练、分析程序需要前序产物，复查时请在独立目录使用[训练记录清理前的版本](https://github.com/Koan317/SplendorPokemon/tree/19012463fb38db4d30578963b8a52a5094b42eee)或各批指定的原提交。
-
-[交付与验收记录](docs/AI_HANDOFF.md) · [技术方案](docs/AI_REFACTOR_PLAN.md) · [清理前的研究资料和历史工具](https://github.com/Koan317/SplendorPokemon/tree/f72a7a8a28403c7ed8c8a71cbf6aec47853567ef)
-
-本仓库的交付范围为本地使用。公开分发前需另行确认素材授权。
+本地生成的 `dist/` 不纳入 Git。游玩、构建和常规测试都不依赖训练资料。公开分发前需另行确认素材授权。
