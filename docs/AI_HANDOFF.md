@@ -1,6 +1,12 @@
-# SplendorPokemon 项目交接 · 2026-12-14
+# SplendorPokemon 项目交接 · 2026-12-15
 
 **阶段 4 已按现行要求通过，v2 已接入。阶段 5 全项目回归（P7）通过。** [L4 验收及接入](AI_P5_L4_ACCEPTANCE.md)完成。用户已取消 L5（阶段 3 / P6）。[阶段 6 清理与本地发布](../README.md)已完成。当前标准见[技术方案第 10–11 节](AI_REFACTOR_PLAN.md#10-分阶段重构任务与门禁)。
+
+## 交付后精简 · 2026-12-15
+
+按用户要求移除 42 份训练样本、拟合指标和批量报告。保留正式模型、训练程序、种子及验收配置。92 项回归通过，测试改用[精简样例](../audit/regression-fixtures.json)和清理前提取的样本摘要。历史工具依赖的前序文件见[清理前版本](https://github.com/Koan317/SplendorPokemon/tree/19012463fb38db4d30578963b8a52a5094b42eee)。
+
+本机 44 批最终回传及批次元数据已合并为 `archives/offline-returns.zip`，SHA-256 为 `bed5b4833431b0e534ada25f4f67d94ef66584f03c16170fab2a11e6ee9ed699`。逐字节核对了 135 个归档条目和 242 个重复导出文件，随后移除 `offline-results/`，旧断点无法续跑。下文中的原始路径仅作历史记录。`node audit/ai-calibration-v2.cjs` 从合并归档复核通过。此次未改变游戏规则、评分器、模型或发布包。
 
 ## 阶段 6 · 本地交付记录
 

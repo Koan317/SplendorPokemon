@@ -35,4 +35,4 @@ node audit/p2-browser.cjs
 node audit/p3-benchmark.cjs
 ```
 
-第一条运行 28 个用例，含 10 个锁定旧提交的历史刻画、13 个 P2 用例和 5 个 P3 用例。第二条运行真实浏览器集成回归。第三条在标准输出生成基准 JSON。逐组结果的 `self` 为全 L1 局，`seats[i]` 为 L1 在零基座位 i 的对照局；每局保存赢家、轮数、动作数和按“轮次、座位、动作 ID”计算的 SHA-256 前 16 位。复核可对照[逐局结果](../audit/p3-results.json)和[评估脚本](../audit/p3-benchmark.cjs)。
+第一条运行 28 个用例，含 10 个锁定旧提交的历史刻画、13 个 P2 用例和 5 个 P3 用例。第二条运行真实浏览器集成回归。第三条在标准输出生成基准 JSON。逐组结果的 `self` 为全 L1 局，`seats[i]` 为 L1 在零基座位 i 的对照局；每局保存赢家、轮数、动作数和按“轮次、座位、动作 ID”计算的 SHA-256 前 16 位。复核可对照[逐局结果](https://github.com/Koan317/SplendorPokemon/blob/19012463fb38db4d30578963b8a52a5094b42eee/audit/p3-results.json)和[评估脚本](../audit/p3-benchmark.cjs)。

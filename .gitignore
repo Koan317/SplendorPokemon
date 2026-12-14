@@ -1,3 +1,14 @@
 /offline-results/
 /archives/
 /dist/
+
+# Generated training samples and historical match reports. Keep models and seeds.
+/training/p*/fit.json
+/training/p*/*.jsonl
+/training/p*/*.jsonl.gz
+/training/p5-capacity/manifest.json
+/training/p5-own/calibration.json
+/training/p5-own*/selection.json
+/audit/p[345]-*.json
+!/audit/*-seeds.json
+/audit/p5-replay-development.jsonl

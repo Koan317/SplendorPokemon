@@ -17,11 +17,11 @@
 | 模型选择 | 24 | 864 | 每个人数对四种混合比例在相同洗牌与座位下比较终局胜场，同分优先纯回归 |
 | 概率校准 | 64 | 576 | 用独立对局拟合正斜率和截距，修正动作建议值的概率尺度 |
 
-验证阶段三种人数的回归预测均优于均势预测。最终双人模型直接使用回归权重，三人、四人模型的动作相关系数分别向探索策略系数收缩 50%、75%（探索系数先除以 3）。这个选择依据选模局中的实际胜率，最终仍以开发对局检查其泛化。[训练曲线与样本指纹](../training/p5-own/fit.json) · [逐洗牌选模结果](../training/p5-own/selection.json) · [校准系数与冻结模型哈希](../training/p5-own/calibration.json)
+验证阶段三种人数的回归预测均优于均势预测。最终双人模型直接使用回归权重，三人、四人模型的动作相关系数分别向探索策略系数收缩 50%、75%（探索系数先除以 3）。这个选择依据选模局中的实际胜率，最终仍以开发对局检查其泛化。[训练曲线与样本指纹](https://github.com/Koan317/SplendorPokemon/blob/19012463fb38db4d30578963b8a52a5094b42eee/training/p5-own/fit.json) · [逐洗牌选模结果](https://github.com/Koan317/SplendorPokemon/blob/19012463fb38db4d30578963b8a52a5094b42eee/training/p5-own/selection.json) · [校准系数与冻结模型哈希](https://github.com/Koan317/SplendorPokemon/blob/19012463fb38db4d30578963b8a52a5094b42eee/training/p5-own/calibration.json)
 
 ## 完整对局与工程验证
 
-开发对照使用前批 128 个共同开局，以相同游戏规则、座位和 L3 对手比较新版自身估值与旧干扰候选。另取 64 个新开局独立检查胜率。均轮换全部座位，按整组洗牌重采样 5,000 次报告 95% 区间。两个候选的差异同时包含自身模型和是否启用旧干扰，成对差值衡量整套离线策略的变化。[新开局编号](../audit/p5-own-fresh-seeds.json) · [逐局记录和估值误差](../audit/p5-own-development.json)
+开发对照使用前批 128 个共同开局，以相同游戏规则、座位和 L3 对手比较新版自身估值与旧干扰候选。另取 64 个新开局独立检查胜率。均轮换全部座位，按整组洗牌重采样 5,000 次报告 95% 区间。两个候选的差异同时包含自身模型和是否启用旧干扰，成对差值衡量整套离线策略的变化。[新开局编号](../audit/p5-own-fresh-seeds.json) · [逐局记录和估值误差](https://github.com/Koan317/SplendorPokemon/blob/19012463fb38db4d30578963b8a52a5094b42eee/audit/p5-own-development.json)
 
 1,728 场开发对局全部正常终局，每局 85–220 步。下表区间单位为百分比，成对提升单位为百分点。
 

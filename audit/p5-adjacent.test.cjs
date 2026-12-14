@@ -27,13 +27,11 @@ test("Equal adjacent performances on each deck yield a zero paired gap despite v
 });
 
 test("Shared seed interval reproduces all archived P4 paired acceptance intervals", () => {
-  const report = require("./p4-paired-acceptance.json");
-  for (const [i,group] of report.groups.entries()) {
-    const bySeed = new Map();
-    for (const game of group.games) {
-      const rate = bySeed.get(game.seed) ?? 0;
-      bySeed.set(game.seed,rate+Number(game.winner === game.seat)/group.players);
-    }
-    assert.deepEqual(interval([...bySeed.values()]),report.summary.results[i].ci95);
+  // One digit per shuffle counts wins over all rotated seats, in original order.
+  const {pairedIntervals} = require("./regression-fixtures.json");
+  assert.equal(pairedIntervals.length,12);
+  for (const {wins,players,ci95} of pairedIntervals) {
+    assert.equal(wins.length,64);
+    assert.deepEqual(interval(Array.from(wins,w=>Number(w)/players)),ci95);
   }
 });

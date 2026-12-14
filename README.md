@@ -35,7 +35,7 @@ node --test $tests
 
 - 构建生成 `dist/SplendorPokemon.zip` 及同名 `.sha256` 校验文件。发布包只含游戏页面、样式、脚本、101 张图片及玩家说明。卡牌、训练家和六个正式模型随脚本加载。
 - `--check` 核对摘要和每个文件，在临时目录解压后用独立的 Chrome 配置验证离线启动、页面交互、故障恢复及完整四人对局。源码 HTTP 回归使用同一组对局与操作。
-- 如保留了本机 v2 归档，可执行 `node audit/ai-calibration-v2.cjs` 复查现行实力裁定。常规构建和游玩无需此归档。
+- 如保留了本机 `archives/offline-returns.zip`，可执行 `node audit/ai-calibration-v2.cjs` 直接复查 v2 实力裁定。也支持原目录的回传包。常规测试、构建和游玩无需此归档。
 
 ## 维护与归档
 
@@ -45,9 +45,11 @@ node --test $tests
 | `game.simulation.cjs`、`audit/` | 无界面对局、回放、工程与验收检查 |
 | `training/` | 正式模型、L3 和 L4 评分脚本、训练和验收工具 |
 | `tools/release.py` | 离线打包、校验和本机预览 |
-| `offline-results/`、`archives/`、`dist/` | 本机回传、清理前快照及构建输出，均不纳入 Git |
+| `archives/`、`dist/` | 本机源码快照和最终回传归档、发布包及校验文件，均不纳入 Git |
 
 正式模型路径见 [game.policy.js](game.policy.js)。[L3](training/l3-adjust/candidate.js) 和 [L4](training/l4-acceptance/candidate.js) 评分脚本同样属于运行依赖。不要直接用未验收的训练输出覆盖正式模型。
+
+训练样本、断点和批量对局报告已从工作目录清除。常规回归使用[精简样例](audit/regression-fixtures.json)和原始样本摘要。部分历史训练、分析程序需要前序产物，复查时请在独立目录使用[训练记录清理前的版本](https://github.com/Koan317/SplendorPokemon/tree/19012463fb38db4d30578963b8a52a5094b42eee)或各批指定的原提交。
 
 [交付与验收记录](docs/AI_HANDOFF.md) · [技术方案](docs/AI_REFACTOR_PLAN.md) · [清理前的研究资料和历史工具](https://github.com/Koan317/SplendorPokemon/tree/f72a7a8a28403c7ed8c8a71cbf6aec47853567ef)
 

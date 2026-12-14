@@ -3,7 +3,6 @@ const assert = require("node:assert/strict");
 const {createHash} = require("node:crypto");
 const sim = require("../game.simulation.cjs");
 const {generateGame, samples, splits, fingerprint} = require("../training/p4-data.cjs");
-const fit = require("../training/p4-baseline/fit.json");
 const models = [require("../training/p4-baseline/l2.json"), require("../training/p4-baseline/l3.json")];
 
 test("Replay both filtered observations, legal IDs and terminal seat labels", async () => {
@@ -20,9 +19,9 @@ test("Replay both filtered observations, legal IDs and terminal seat labels", as
   assert.equal(count, first.actions.length*2);
   assert.throws(() => [...samples({...first, winner: 1-first.winner})], /terminal label/);
   assert.throws(() => [...samples({...first, actions: []})], /terminal label/);
-  // The fit predates L5 removal. The portable loader changed game.data.js
-  // after f72a7a8. Preserve the original a764595 observation/action/label digest.
-  assert.equal(fit.rulesAndFeatures, "ee293ae8fd5ae01f8e3ea0a0efe7c36b059bc348d9a7be376846eba2f4cf96a6");
+  // Pin the baseline weights directly and retain the original replay digest.
+  assert.equal(createHash("sha256").update(JSON.stringify(models)).digest("hex"),
+    "0164b281277a19c588733b30c2ece5bb2b8b37b8053be1ed418d568db4c43e6c");
   assert.equal(fingerprint(), "b480f0b2c1da91cc4023d217b07b3df1de7772560f41ab69d68352a815898823");
   assert.equal(createHash("sha256").update(JSON.stringify([...samples(first)])).digest("hex"),
     "d720bfee30b5496a334e3dd1f25c48ed347ad887784d29591acd66e9e5fa1697");

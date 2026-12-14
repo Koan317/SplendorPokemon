@@ -12,7 +12,7 @@
 
 ## 结果与训练目标
 
-3,456 局全部正常终局，每局 88–400 个动作。下表给出高档 AI 的胜局/总局数、胜率和 95% 区间，单位为百分比。[逐局记录、冻结模型哈希、开局分布和统计结果](../audit/p5-adjacent-development.json)
+3,456 局全部正常终局，每局 88–400 个动作。下表给出高档 AI 的胜局/总局数、胜率和 95% 区间，单位为百分比。[逐局记录、冻结模型哈希、开局分布和统计结果](https://github.com/Koan317/SplendorPokemon/blob/19012463fb38db4d30578963b8a52a5094b42eee/audit/p5-adjacent-development.json)
 
 | 人数 | L2 对 L1 | L3 对 L2 | L4 对 L3 |
 |---|---|---|---|

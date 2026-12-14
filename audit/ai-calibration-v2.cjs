@@ -11,9 +11,13 @@ const maxSpread = .20;
 const archiveSha256 = "9a8ead5e97f8f5554c260f582714abe9e7129c26457b25344b75871be4567c61";
 
 function review() {
-  const file = path.resolve(__dirname,"../offline-results/ai-calibration-formal-v2/RETURN.tar.gz");
-  assert.equal(createHash("sha256").update(fs.readFileSync(file)).digest("hex"),archiveSha256);
-  const read = name=>JSON.parse(execFileSync("tar",["-xOzf",file,"./"+name]));
+  const member = "ai-calibration-formal-v2/RETURN.tar.gz";
+  const file = path.resolve(__dirname,"../offline-results",member);
+  const archive = path.resolve(__dirname,"../archives/offline-returns.zip");
+  const input = fs.existsSync(file) ? fs.readFileSync(file) :
+    execFileSync("tar",["-xOf",archive,member],{maxBuffer:16*1024*1024});
+  assert.equal(createHash("sha256").update(input).digest("hex"),archiveSha256);
+  const read = name=>JSON.parse(execFileSync("tar",["-xOzf","-","./"+name],{input}));
   const {spec:{config}} = read("MANIFEST.json");
   const original = read("RESULTS.json");
   assert.equal(config.maxSpread,.15);

@@ -1,16 +1,13 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const {outlook} = require("./regression-fixtures.json");
 const sim = require("../game.simulation.cjs");
 const {supported} = require("../training/p5-cohort-fit.cjs");
 const model = require("../training/p5-outlook/l4.json");
 const base = sim.createValueScorer(require("../training/p4-paired/l3.json"),2);
 
 function fixture(seed=55041,n=3,step=10) {
-  const file = path.join(__dirname,"p5-replay-development.jsonl");
-  const r = fs.readFileSync(file,"utf8").trim().split(/\r?\n/).map(JSON.parse)
-    .find(r => r.seed === seed && r.n === n && r.step === step);
+  const r = outlook.find(r => r.seed === seed && r.n === n && r.step === step);
   const game = sim.createSimulation(r.n,r.seed);
   while (game.history.length < r.step) {
     const scores = base(sim.prepareDecision(game,2).input);

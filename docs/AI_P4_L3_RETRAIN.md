@@ -18,7 +18,7 @@
 
 使用 `node training/p4-race-fit.cjs` 可复现这批训练。使用 `node audit/p4-development.cjs --race` 可复现第三次开发对阵。独立验收预留 41,000–41,063，四种对阵合计 2,304 局，另行生成 192 场带标签的完整对局验证预测误差。
 
-第三次实验赢了 29/32、37/48、55/64，屏蔽后为 30/32、43/48、55/64。平均增益 −5.21 个百分点。576 场开发对阵全部完成，L3 整批评分 P95 为 1.40 ms。三次开发实验均未使用独立验收编号。[开发对阵](../audit/p4-race-development.json) · [训练记录](../training/p4-race/fit.json)
+第三次实验赢了 29/32、37/48、55/64，屏蔽后为 30/32、43/48、55/64。平均增益 −5.21 个百分点。576 场开发对阵全部完成，L3 整批评分 P95 为 1.40 ms。三次开发实验均未使用独立验收编号。[开发对阵](https://github.com/Koan317/SplendorPokemon/blob/19012463fb38db4d30578963b8a52a5094b42eee/audit/p4-race-development.json) · [训练记录](https://github.com/Koan317/SplendorPokemon/blob/19012463fb38db4d30578963b8a52a5094b42eee/training/p4-race/fit.json)
 
 2026-12-09，用户确认下一轮采用成对续局训练。只在训练局面上对实际不同的两种选择进行分支，每一分支都执行动作并打到终局，以同一座位的两次正式胜负作比较。训练器由此学习哪些情况下采用公开信息得出的选择。D08 门槛沿用此前确认值。
 
@@ -28,9 +28,9 @@
 
 384 局共有 744 处动作分歧，抽取 729 对完成续局。采用公开信息额外赢 69 次、额外输 81 次，579 对的胜负标签一致。用带正则化的线性回归学习终局标签差，在决策时估计是否应采用公开视野的动作排序。输出保留每个合法动作的有限建议值。选择自身视野排序时，以公开局面估计的平均对数胜算校正该组分值。屏蔽对照始终复用同一模型。
 
-运行 `node training/p4-paired-fit.cjs` 复现模型和逐对样本。开发对阵使用 `node audit/p4-development.cjs --paired`，独立验收命令为 `node audit/p4-acceptance.cjs --paired`。[逐对样本](../training/p4-paired/pairs.jsonl) · [权重与特征表](../training/p4-paired/l3.json)
+运行 `node training/p4-paired-fit.cjs` 复现模型和逐对样本。开发对阵使用 `node audit/p4-development.cjs --paired`，独立验收命令为 `node audit/p4-acceptance.cjs --paired`。[逐对样本](https://github.com/Koan317/SplendorPokemon/blob/19012463fb38db4d30578963b8a52a5094b42eee/training/p4-paired/pairs.jsonl) · [权重与特征表](../training/p4-paired/l3.json)
 
-固定该模型后，在 32,000–32,015 轮换座位，576 场开发对阵全部完成。L3 对 L2 胜 27/32、44/48、50/64，屏蔽视野时为 28/32、41/48、50/64，等权平均增益 +1.04 个百分点，评分 P95 为 2.63 ms。开发样本用于判断是否值得启动独立验收。[成对训练后的开发对阵](../audit/p4-paired-development.json)
+固定该模型后，在 32,000–32,015 轮换座位，576 场开发对阵全部完成。L3 对 L2 胜 27/32、44/48、50/64，屏蔽视野时为 28/32、41/48、50/64，等权平均增益 +1.04 个百分点，评分 P95 为 2.63 ms。开发样本用于判断是否值得启动独立验收。[成对训练后的开发对阵](https://github.com/Koan317/SplendorPokemon/blob/19012463fb38db4d30578963b8a52a5094b42eee/audit/p4-paired-development.json)
 
 ## 独立验收
 
@@ -42,6 +42,6 @@
 | 三人 | 165/192 | 160/192 | +2.60 个百分点 |
 | 四人 | 208/256 | 205/256 | +1.17 个百分点 |
 
-等权平均收益 +3.60 个百分点，按洗牌编号重采样的 95% 区间为 [+1.48, +5.69]。在另外 192 局、38,757 个已选动作上，L3 对数损失为 0.5390，Brier 分数为 0.1830，均低于均势预测的 0.6206 与 0.2151。校准误差为 0.0184，整批评分 P95 为 2.28 ms。L2 同批复验也通过。[逐局结果、性能及门槛判断](../audit/p4-paired-acceptance.json)
+等权平均收益 +3.60 个百分点，按洗牌编号重采样的 95% 区间为 [+1.48, +5.69]。在另外 192 局、38,757 个已选动作上，L3 对数损失为 0.5390，Brier 分数为 0.1830，均低于均势预测的 0.6206 与 0.2151。校准误差为 0.0184，整批评分 P95 为 2.28 ms。L2 同批复验也通过。[逐局结果、性能及门槛判断](https://github.com/Koan317/SplendorPokemon/blob/19012463fb38db4d30578963b8a52a5094b42eee/audit/p4-paired-acceptance.json)
 
 模型已接入游戏和模拟器的“标准”档。运行 `node --test audit/p0-baseline.cjs audit/p2-engine.test.cjs audit/p3-l1.test.cjs audit/p4-model.test.cjs audit/p4-race.test.cjs audit/p4-paired.test.cjs`，40 项通过。运行 `node audit/p2-browser.cjs`，Chrome 中的七步交互、存读档、旧任务取消、L2/L3 模型接管和回合交接均通过。P4 工程与模型质量分别验收通过。

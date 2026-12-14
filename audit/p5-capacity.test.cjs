@@ -1,7 +1,8 @@
 const test=require("node:test");
 const assert=require("node:assert/strict");
 const sim=require("../game.simulation.cjs");
-const {base,paired,incumbent,seeds,readSplit,collectGame}=require("../training/p5-capacity-data.cjs");
+const {createHash}=require("node:crypto");
+const {base,paired,incumbent,seeds,collectGame}=require("../training/p5-capacity-data.cjs");
 
 test("Enlarged action rows preserve frozen L4 ordering, public visibility and terminal decisions", () => {
   for (const n of [2,3,4]) {
@@ -54,7 +55,9 @@ test("Both utility functions can promote a move beyond third place only when adm
 
 test("Independent coverage probe replays the reference and the alternative terminal labels", async () => {
   const seed=seeds.probe[0];
-  const expected=readSplit("probe").filter(r => r.seed===seed && r.n===3);
-  assert.ok(expected.some(r => r.rank>=4));
-  assert.deepEqual(JSON.parse(JSON.stringify(await collectGame(seed,3,0))),expected);
+  const rows=await collectGame(seed,3,0);
+  assert.ok(rows.some(r => r.rank>=4));
+  // All 12 reference rows for this seed, from the frozen probe in 1901246.
+  assert.equal(createHash("sha256").update(JSON.stringify(rows)).digest("hex"),
+    "2b79158768af1853683919b2aa97a31cb1304821ff28e0f2a553a4bd0bfc43e9");
 });

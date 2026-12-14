@@ -1,7 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
+const {createHash} = require("node:crypto");
 const sim = require("../game.simulation.cjs");
 const base = require("../training/p5-own/l4.json");
 const {collectGame} = require("../training/p5-own-pairs.cjs");
@@ -49,24 +48,29 @@ test("Paired scoring preserves a resolved win and rejects malformed blend settin
 });
 
 test("Replay restores both terminal labels and the public feature difference at each sampled root", async () => {
-  const file = path.join(__dirname,"../training/p5-own-paired/pairs.jsonl");
-  const expected = fs.readFileSync(file,"utf8").trim().split(/\r?\n/).map(JSON.parse)
-    .filter(r => r.seed===seeds.train[0] && r.n===4);
-  assert.ok(expected.length>0);
-  assert.deepEqual(JSON.parse(JSON.stringify(await collectGame(seeds.train[0],4,0))),expected);
+  const rows = await collectGame(seeds.train[0],4,0);
+  // Digest of all eight matching rows in p5-own-paired/pairs.jsonl at 1901246.
+  assert.equal(createHash("sha256").update(JSON.stringify(rows)).digest("hex"),
+    "fd70a6e1b4dd4982674efb30212705b33d53c53aaec720b59f871dcae2edbb01");
 });
 
 test("Common match summaries reproduce the previous L4 paired wins and seed intervals", () => {
-  const prior = require("./p5-adjacent-development.json");
-  const report = require("./p5-own-development.json");
-  const archive = new Map(prior.groups.map(g => [g.seed,g.games.filter(r => r.high===4)
-    .map(r => ({n:r.players,seat:r.seat,winner:r.winner}))]));
-  const groups = report.groups.filter(g => archive.has(g.seed)).map(g => ({
-    seed:g.seed,games:g.games.map(row => ({...row,predictions:[0.5]}))}));
+  const {ownWins,summary} = require("./regression-fixtures.json");
+  // Only the high seat's win/loss is used. Each shuffle has 2 + 3 + 4 seats.
+  function games(bits) {
+    assert.match(bits,/^[01]{9}$/);
+    let i = 0;
+    return [2,3,4].flatMap(n=>Array.from({length:n},(_,seat)=>({
+      n,seat,winner:bits[i++]==="1" ? seat : (seat+1)%n,predictions:[.5]
+    })));
+  }
+  assert.equal(ownWins.length,128);
+  const archive = new Map(ownWins.map(([before],seed)=>[seed,games(before)]));
+  const groups = ownWins.map(([,after],seed)=>({seed,games:games(after)}));
   const rows = summarizeOwnMatches(groups,archive);
   for (const [i,row] of rows.entries()) {
     for (const field of ["wins","games","ci95","pairedGain","gainCI95"]) {
-      assert.deepEqual(row[field],report.shared[i][field]);
+      assert.deepEqual(row[field],summary[i][field]);
     }
   }
 });
