@@ -3,14 +3,7 @@
   try{
     await loadCardLibrary();
     // 自动尝试读档；没有就开新局
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw){
-      try{
-        applySavePayload(JSON.parse(raw));
-        toast("已自动读取本地存档");
-        return;
-      }catch{}
-    }
+    if (loadFromLocal({automatic:true})) return;
     renderAll();
     showModal(el.playerCountModal);
   }catch(err){

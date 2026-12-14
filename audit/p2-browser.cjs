@@ -15,7 +15,7 @@ function snapshot(g) {
     g.players.map(p => [p.hand,p.reserved,p.tokens,p.aiLevel])]);
 }
 
-async function browserScenario(fixture, expected, modelCases) {
+async function browserScenario(fixture, expected, modelCases, fullGame) {
   const waitFor = async (check, label) => {
     for (let i=0; i<300; i++) {
       if (check()) return;
@@ -38,6 +38,62 @@ async function browserScenario(fixture, expected, modelCases) {
     el.playerCount.value = "2";
     click("#btnConfirmPlayerCount");
     await waitFor(() => document.querySelectorAll(".player").length === 2, "new game");
+    await waitFor(() => document.querySelectorAll(".market-img").length===14 &&
+      [...document.querySelectorAll(".market-img,.token-chip img")].every(img=>img.naturalWidth>0), "board art");
+    click("#btnAiInfo");
+    verify(!el.aiInfoModal.classList.contains("hidden"),"AI help");
+    click("#btnCloseAiInfo");
+    click(".hand-zone");
+    verify(!el.handModal.classList.contains("hidden"),"hand");
+    click("#btnCloseHandModal");
+    click("#btnCheat");
+    click('.cheat-token-row[data-color="0"] .up');
+    verify(state.players[0].tokens[0]===1 && state.tokenPool[0]===3,"adjust token");
+    click('.cheat-token-row[data-color="0"] .down');
+    click("#btnCloseCheat");
+    verify(state.players[0].tokens[0]===0 && state.tokenPool[0]===4,"restore token");
+    const active = state, before = snapshot(state);
+    for (const raw of ["{",JSON.stringify({...makeSavePayload(),currentPlayerIndex:4})]) {
+      localStorage.setItem(STORAGE_KEY,raw);
+      click("#btnLoad");
+      verify(state===active && snapshot(state)===before && ui.errorMessage.includes("损坏"),"reject damaged save");
+    }
+    click("#btnResetStorage");
+    click("#btnLoad");
+    verify(!localStorage.getItem(STORAGE_KEY) && ui.errorMessage.includes("没有找到"),"clear save");
+    const {getItem,setItem} = Storage.prototype;
+    try {
+      Storage.prototype.getItem = Storage.prototype.setItem = ()=>{throw Error("storage unavailable");};
+      click("#btnLoad");
+      verify(ui.errorMessage.includes("读档失败"),"blocked read");
+      click("#btnNew");
+      click("#btnSaveAndNew");
+      verify(ui.errorMessage.includes("存档失败") && el.playerCountModal.classList.contains("hidden") &&
+        state===active && snapshot(state)===before,"blocked write keeps original game");
+    } finally {
+      Object.assign(Storage.prototype,{getItem,setItem});
+    }
+    click("#btnNew");
+    click("#btnSaveAndNew");
+    el.playerCount.value = "3";
+    click("#btnConfirmPlayerCount");
+    await waitFor(()=>state.players.length===3,"three-player game");
+    const ai = document.querySelector(".ai-select");
+    ai.value = "-1";
+    ai.dispatchEvent(new Event("change"));
+    verify(state.players[1].aiLevel===-1,"disable AI");
+    for (const c of [0,1,2]) click('.token-chip[data-color="'+c+'"]');
+    click("#actTake3");
+    await waitFor(()=>!pendingAnimation && state.history[0]?.id==="take3:0,1,2","take three");
+    click("#actEndTurn");
+    await waitFor(()=>!pendingAnimation && state.currentPlayerIndex===1,"manual handoff");
+    const card = state.market.slotsByLevel[1][0];
+    click('.market-card[data-card-id="'+card.id+'"]');
+    click("#actReserve");
+    await waitFor(()=>!pendingAnimation && state.players[1].reserved[0]?.id===card.id,"reserve");
+    verify(state.players[1].tokens[5]===1 && state.market.slotsByLevel[1][0].id!==card.id,"reserve replacement");
+    click("#btnLoad");
+    verify(snapshot(state)===before,"saved game after restart");
     applySavePayload(fixture);
     click('.reserve-zone [data-card-id="base"]');
     click("#actBuy");
@@ -65,6 +121,14 @@ async function browserScenario(fixture, expected, modelCases) {
     click("#actEndTurn");
     await checkStep(6);
     verify(!el.victoryModal.classList.contains("hidden"), "victory dialog");
+    const ended = state.sessionEndedAt;
+    applySavePayload(makeSavePayload());
+    verify(ended && state.sessionEndedAt===ended && !el.victoryModal.classList.contains("hidden") &&
+      el.victoryWinnerName.textContent.includes(rankPlayers(state)[0].player.name),"restore victory and clock");
+    click("#btnVictoryConfirm");
+    el.playerCount.value = "4";
+    click("#btnConfirmPlayerCount");
+    await waitFor(()=>state.players.length===4 && !state.victoryResolved && !state.sessionEndedAt,"restart after victory");
 
     // Legacy save has no history or revision. A stale scheduled AI must not touch the loaded human board.
     const old = JSON.parse(JSON.stringify(fixture));
@@ -122,6 +186,15 @@ async function browserScenario(fixture, expected, modelCases) {
       await waitFor(() => state.currentPlayerIndex === 1, "model handoff");
       verify(state.history[0].id === actionId && lastAiDecision.reason === "scored", "published policy");
     }
+    // Keep the normal scheduler, animations, returns and end-of-round handling.
+    applySavePayload(fullGame.start);
+    for (let i=0;i<fullGame.moves.length;i++) {
+      await waitFor(()=>state.history.length>i,"full game step "+i);
+      verify(state.history[i].id===fullGame.moves[i],"full game move "+i);
+      verify(["first-legal","scored"].includes(lastAiDecision.reason),"full game policy "+i);
+    }
+    await waitFor(()=>!pendingAnimation && !el.victoryModal.classList.contains("hidden"),"full game victory");
+    verify(snapshot(state)===fullGame.end && rankPlayers(state)[0].index===fullGame.winner,"full game parity");
     document.body.dataset.p2 = "PASS";
   } catch (error) {
     document.body.dataset.p2 = "FAIL " + error.message;
@@ -155,10 +228,19 @@ async function main() {
     assert.equal(decision.reason,"scored");
     modelCases.push({board, actionId: decision.action.id, scores:await policy(input)});
   }
+  const board = sim.createSimulation(4,317);
+  const levels = [3,0,1,2];
+  board.players.forEach((p,i)=>p.aiLevel=levels[i]);
+  const start = sim.makeSavePayload(board);
+  const result = await sim.runSimulation(board,{levels,maxActions:600});
+  assert.equal(result.reason,"terminal");
+  const fullGame = {start,moves:board.history.map(e=>e.id),end:snapshot(board),winner:result.winner};
   const script = snapshot.toString() + "\n(" + browserScenario.toString() + ")(" + fixture + "," +
-    JSON.stringify(expected) + "," + JSON.stringify(modelCases) + ");";
+    JSON.stringify(expected) + "," + JSON.stringify(modelCases) + ","+JSON.stringify(fullGame)+");";
   const page = html.replace("</body>", '<script src="/probe.js"></script></body>');
   const assets = new Set([...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]));
+  for (const card of Object.values(require("../cards.json")).flat()) assets.add(card.src);
+  for (const file of fs.readdirSync(path.join(root,"token_image"))) assets.add("token_image/"+file);
   for (const file of ["cards.json","trainers.json","styles.css"]) assets.add(file);
   for (const paths of Object.values(sim.publishedModelPaths)) {
     for (const file of typeof paths==="string" ? [paths] : Object.values(paths)) assets.add(file);
@@ -168,7 +250,8 @@ async function main() {
     if (file === "index.html") { res.setHeader("Content-Type","text/html; charset=utf-8"); res.end(page); }
     else if (file === "probe.js") { res.setHeader("Content-Type","text/javascript"); res.end(script); }
     else if (assets.has(file)) {
-      res.setHeader("Content-Type", file.endsWith(".js") ? "text/javascript" : file.endsWith(".css") ? "text/css" : "application/json");
+      res.setHeader("Content-Type", file.endsWith(".png") ? "image/png" :
+        file.endsWith(".js") ? "text/javascript" : file.endsWith(".css") ? "text/css" : "application/json");
       res.end(fs.readFileSync(path.join(root,file)));
     } else { res.writeHead(404); res.end(); }
   });
@@ -178,11 +261,11 @@ async function main() {
     await new Promise(resolve => server.listen(0,"127.0.0.1",resolve));
     const chrome = process.env.CHROME_PATH || "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
     const { stdout } = await promisify(execFile)(chrome, ["--headless","--disable-gpu","--disable-extensions",
-      "--disable-background-networking","--no-first-run","--user-data-dir="+profile,"--virtual-time-budget=30000",
+      "--disable-background-networking","--no-first-run","--user-data-dir="+profile,"--virtual-time-budget=300000",
       "--dump-dom","http://127.0.0.1:"+server.address().port+"/index.html"], { timeout:60000, maxBuffer:4e6 });
     assert.equal(stdout.match(/<body[^>]*data-p2="([^"]*)"/)?.[1], "PASS");
-    console.log("PASS | Chrome: seven UI transitions, save/restore, stale AI, legacy L5 to L4 handoff, P0-04 and " +
-      modelCases.length + " published model handoff(s).");
+    console.log("PASS | Chrome: 2/3/4 seats, art, dialogs, storage failures, seven engine transitions, victory restore, stale AI, legacy L5 to L4 handoff, P0-04 and " +
+      modelCases.length + " published model handoff(s), full game parity over "+fullGame.moves.length+" actions.");
   } finally {
     server.close();
     if (path.dirname(profile) === temp && path.basename(profile).startsWith("splendor-p2-")) {

@@ -16,7 +16,7 @@ if (el.btnAiInfo) el.btnAiInfo.addEventListener("click", () => {
 });
 
 if (el.btnSave) el.btnSave.addEventListener("click", saveToLocal);
-if (el.btnLoad) el.btnLoad.addEventListener("click", loadFromLocal);
+if (el.btnLoad) el.btnLoad.addEventListener("click", () => loadFromLocal());
 
 if (el.btnResetStorage) el.btnResetStorage.addEventListener("click", () => {
   try {
@@ -29,8 +29,8 @@ if (el.btnResetStorage) el.btnResetStorage.addEventListener("click", () => {
 });
 
 if (el.btnSaveAndNew) el.btnSaveAndNew.addEventListener("click", () => {
-  saveToLocal();
-  showModal(el.playerCountModal);
+  if (saveToLocal()) showModal(el.playerCountModal);
+  else closeModals();
 });
 
 if (el.btnNewWithoutSave) el.btnNewWithoutSave.addEventListener("click", () => {

@@ -1,19 +1,39 @@
 // ========== 9) 存档 / 读档 ==========
 function saveToLocal(){
-  const payload = makeSavePayload();
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+  if (!state.players.length){
+    showStatusMessage("请先开始游戏", { type: "error" });
+    return false;
+  }
+  try{
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(makeSavePayload()));
+  }catch{
+    showStatusMessage("存档失败，请检查浏览器存储权限和剩余空间", { type: "error" });
+    return false;
+  }
   showStatusMessage("已存档到本地 localStorage");
+  return true;
 }
 
-function loadFromLocal(){
-  const raw = localStorage.getItem(STORAGE_KEY);
-  if (!raw) return showStatusMessage("没有找到本地存档", { type: "error" });
+function loadFromLocal({automatic = false} = {}){
+  let raw;
+  try{
+    raw = localStorage.getItem(STORAGE_KEY);
+  }catch{
+    showStatusMessage("读档失败，请检查浏览器存储权限", { type: "error" });
+    return false;
+  }
+  if (!raw){
+    if (!automatic) showStatusMessage("没有找到本地存档", { type: "error" });
+    return false;
+  }
   try{
     const parsed = JSON.parse(raw);
     applySavePayload(parsed);
-    showStatusMessage("已从本地读档");
+    if (!automatic) showStatusMessage("已从本地读档");
+    return true;
   }catch{
     showStatusMessage("读档失败：存档内容损坏", { type: "error" });
+    return false;
   }
 }
 
@@ -47,9 +67,34 @@ function makeSavePayload(game = state){
   return JSON.parse(JSON.stringify(payload));
 }
 
+// Validate before cancelling a turn or replacing the live board. Older saves
+// may omit history, turn metadata or a collection, but supplied data must fit.
+function validateSavedBoard(payload){
+  const validTokens = values => values === undefined || (Array.isArray(values) &&
+    values.length === 6 && values.every(v => Number.isSafeInteger(v) && v >= 0));
+  const validCost = item => Number.isInteger(item?.ball_color) && item.ball_color >= 0 &&
+    item.ball_color <= 5 && Number.isSafeInteger(item.number) && item.number >= 0;
+  const validCards = (cards, slots = false) => cards === undefined || (Array.isArray(cards) &&
+    cards.every(card => (slots && card === null) || (card?.id != null && Array.isArray(card.cost) &&
+      card.cost.every(validCost) && validCards(getStackedCards(card)))));
+  const n = payload?.players?.length;
+  const seat = payload?.currentPlayerIndex ?? 0;
+  const turn = payload?.turn ?? 1;
+  const record = value => value !== null && typeof value === "object" && !Array.isArray(value);
+  if (!Array.isArray(payload?.players) || ![2,3,4].includes(n) ||
+      !Number.isInteger(seat) || seat < 0 || seat >= n || !Number.isSafeInteger(turn) || turn < 1 ||
+      (!record(payload.market?.slotsByLevel) && !record(payload.decks)) ||
+      (payload.history !== undefined && (!Array.isArray(payload.history) || !payload.history.every(record))) ||
+      !validTokens(payload.tokenPool) || !payload.players.every(p => record(p) &&
+        validTokens(p.tokens) && validCards(p.hand) && validCards(p.reserved)) ||
+      ![1,2,3,4,5].every(level => validCards(payload.market?.slotsByLevel?.[level],true) &&
+        validCards(payload.decks?.[levelKey(level)]))) {
+    throw new Error("bad payload");
+  }
+}
+
 function restoreGameState(payload){
-  // 最小校验
-  if (!payload || !Array.isArray(payload.players)) throw new Error("bad payload");
+  validateSavedBoard(payload);
   payload = JSON.parse(JSON.stringify(payload));
 
   const restored = makeEmptyState();
@@ -111,4 +156,5 @@ function applySavePayload(payload){
   ui.errorMessage = "";
   resetSessionTimer();
   renderAll();
+  if (state.victoryResolved) showVictoryModal(rankPlayers(state)[0]);
 }
