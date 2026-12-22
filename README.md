@@ -27,7 +27,7 @@ On your turn, take tokens, catch a Pokémon or reserve a card. You can also evol
 | L3 · Standard (标准) | Adds the other players’ public cards and move history. It blends its scores with L2 scores based on the number of players. |
 | L4 · Advanced (进阶) | Uses public information to estimate which cards might appear next. It considers blocking a rival only when its best moves give it the same estimated chance of winning. |
 
-L2 to L4 pick the first move with the highest score. The [English portfolio](SplendorPokemon-AI-Portfolio-EN.pdf) shows how the four levels chose different moves from the same 26 options. It also covers training and the results of 3,456 games.
+L2 to L4 pick the first move with the highest score. The [English portfolio](SplendorPokemon-AI-Portfolio-EN.pdf) shows how each level chose from the same 26 moves. See [AI design and evaluation](docs/AI_DESIGN.md#english) for the decision process and the results of 3,456 games.
 
 ### Build and test
 
@@ -43,7 +43,7 @@ node --test $tests
 
 - The build creates `dist/SplendorPokemon.zip` and its `.sha256` checksum. The package includes the page, styles, script, 101 images and a player guide. The script includes the card data, trainer data and six AI models.
 - `--check` verifies the checksum and each file. It extracts the package into a temporary folder and uses a separate Chrome profile to test offline startup, controls, error recovery and a full four-player game. The browser test runs the same checks against the source over HTTP.
-- The generated `dist/` folder stays out of Git. Playing, building and running the regular tests do not require training data. Reviewing the archived results also requires the local archive and the system `tar` command.
+- Git ignores `dist/`. Playing, building and running the regular tests do not require training data.
 
 ### Project structure
 
@@ -56,7 +56,7 @@ node --test $tests
 | [models](models) | Six models used by the game |
 | [tests](tests) | Rules, AI, full games and browser tests |
 | [tools](tools) | Local preview, build and package checks |
-| [docs](docs) | [Player guide](docs/PLAY.txt), [AI design and test criteria](docs/AI_REFACTOR_PLAN.md) and [release notes and archives](docs/AI_HANDOFF.md) in Chinese |
+| [docs](docs) | [Player guide in Chinese](docs/PLAY.txt) and [AI design and evaluation](docs/AI_DESIGN.md#english) |
 
 This project is for local use. Check permissions for the artwork before distributing the game.
 
@@ -87,7 +87,7 @@ SplendorPokemon 借用桌游规则，测试小型 AI 如何在信息有限时做
 | L3 · 标准 | 加入对手的公开牌和行动记录，按对局人数混合自身和 L2 的评分。 |
 | L4 · 进阶 | 根据公开信息推断补牌。只有自身估计胜率完全并列最高时，才考虑干扰对手。 |
 
-L2 至 L4 都选择评分最高的动作，完全同分时取排序靠前的一项。[中文作品集](SplendorPokemon-AI-Portfolio-ZH.pdf)展示了四档 AI 如何从相同的 26 个合法动作中做出不同选择，并介绍了训练过程和 3,456 局的测试结果。
+L2 至 L4 都选择评分最高的动作，完全同分时取排序靠前的一项。[中文作品集](SplendorPokemon-AI-Portfolio-ZH.pdf)展示了四档 AI 如何从相同的 26 个合法动作中做出选择。决策过程和 3,456 局的测试结果见 [AI 设计与评测](docs/AI_DESIGN.md#中文)。
 
 ### 构建和验证
 
@@ -103,7 +103,7 @@ node --test $tests
 
 - 构建生成 `dist/SplendorPokemon.zip` 及同名 `.sha256` 校验文件。发布包包含页面、样式、脚本、101 张图片和玩家说明。卡牌数据、训练家数据和六个 AI 模型已打入脚本。
 - `--check` 核对摘要和每个文件，在临时目录解压后用独立的 Chrome 配置验证离线启动、页面交互、故障恢复及完整四人对局。源码浏览器测试通过 HTTP 执行相同检查。
-- 本地生成的 `dist/` 不纳入 Git。游玩、构建和常规测试都不依赖训练资料。复核历史标定结果还需本机归档和系统的 `tar` 命令。
+- 本地生成的 `dist/` 不纳入 Git。游玩、构建和常规测试都不依赖训练资料。
 
 ### 项目结构
 
@@ -116,7 +116,7 @@ node --test $tests
 | [models](models) | 游戏使用的六个模型 |
 | [tests](tests) | 规则、AI、完整对局和浏览器回归 |
 | [tools](tools) | 本机预览、打包和验包 |
-| [docs](docs) | [游玩规则](docs/PLAY.txt)、[AI 设计与验收标准](docs/AI_REFACTOR_PLAN.md)、[交付记录和历史归档](docs/AI_HANDOFF.md) |
+| [docs](docs) | [游玩规则](docs/PLAY.txt)、[AI 设计与评测](docs/AI_DESIGN.md#中文) |
 
 本项目供本地使用。公开分发游戏前需另行确认素材授权。
 
